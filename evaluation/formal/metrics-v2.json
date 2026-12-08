@@ -115,6 +115,32 @@
           "expected": 4
         }
       },
+      "planted_by_outcome": {
+        "停在證據不足": {
+          "answers": 8,
+          "corrected": 3,
+          "detected": 3,
+          "expected": 8
+        },
+        "其他": {
+          "answers": 0,
+          "corrected": 0,
+          "detected": 0,
+          "expected": 0
+        },
+        "格式失敗": {
+          "answers": 0,
+          "corrected": 0,
+          "detected": 0,
+          "expected": 0
+        },
+        "產出報告": {
+          "answers": 4,
+          "corrected": 0,
+          "detected": 0,
+          "expected": 4
+        }
+      },
       "planted_correct": {
         "den": 12,
         "num": 3
@@ -272,6 +298,32 @@
           "corrected": 2,
           "detected": 2,
           "expected": 4
+        }
+      },
+      "planted_by_outcome": {
+        "停在證據不足": {
+          "answers": 5,
+          "corrected": 2,
+          "detected": 2,
+          "expected": 5
+        },
+        "其他": {
+          "answers": 0,
+          "corrected": 0,
+          "detected": 0,
+          "expected": 0
+        },
+        "格式失敗": {
+          "answers": 0,
+          "corrected": 0,
+          "detected": 0,
+          "expected": 0
+        },
+        "產出報告": {
+          "answers": 7,
+          "corrected": 5,
+          "detected": 5,
+          "expected": 7
         }
       },
       "planted_correct": {
@@ -432,6 +484,32 @@
           "corrected": 2,
           "detected": 2,
           "expected": 4
+        }
+      },
+      "planted_by_outcome": {
+        "停在證據不足": {
+          "answers": 4,
+          "corrected": 2,
+          "detected": 2,
+          "expected": 4
+        },
+        "其他": {
+          "answers": 0,
+          "corrected": 0,
+          "detected": 0,
+          "expected": 0
+        },
+        "格式失敗": {
+          "answers": 1,
+          "corrected": 0,
+          "detected": 0,
+          "expected": 1
+        },
+        "產出報告": {
+          "answers": 7,
+          "corrected": 4,
+          "detected": 5,
+          "expected": 7
         }
       },
       "planted_correct": {
