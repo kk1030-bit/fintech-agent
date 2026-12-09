@@ -10,7 +10,7 @@ POST /api/ui/mock/jobs/<id>/cancel  cancel a running MOCK job
 GET  /api/ui/reports/<rv_id>       published report detail (claims + sources), 0 LLM
 GET  /api/ui/evidence/<ev_id>      exact evidence version for the source drawer, 0 LLM
 GET  /api/ui/comparison/2454       peer-comparison panel (tool-reproduced values), 0 LLM
-GET  /api/ui/reports/<rv>/eps.xlsx  W13-A quarter EPS nowcast for every published version of the ticker, as Excel (0 LLM)
+GET  /api/ui/reports/<rv>/eps.xlsx  W13-A quarter EPS nowcast of this report version, as Excel (0 LLM)
 GET  /api/ui/replays               recorded live runs (REPLAY), 0 LLM
 GET  /api/ui/replays/<id>          one recorded run with trace and review rounds
 POST /api/ui/jobs/<id>/report      (lead only) freeze a MOCK job into an immutable draft report version
@@ -342,25 +342,21 @@ def download_report(rv_id: str):
 
 @bp.get("/api/ui/reports/<rv_id>/eps.xlsx")
 def eps_excel(rv_id: str):
-    """W13-A: the quarter EPS nowcast for every published version of this report's ticker, as an Excel download.
+    """W13-A: the quarter EPS nowcast of this report version (its own data cutoff), as an Excel download.
     Added after the formal experiment (not scored); the report and its PDF are unchanged. 0 LLM."""
     if "fixture" in rv_id:  # FIXTURE rows are interface test data, not Agent reports
         return jsonify({"ok": False, "error": "not_found"}), 404
     v = _real_version(rv_id)
     if v is None:
         return jsonify({"ok": False, "error": "not_found"}), 404
-    published, store_error = _real_published()
-    if store_error:
-        raise StoreUnavailable(store_error)
     ticker = v["report"]["ticker"]
-    same = [x for x in published if x["report"]["ticker"] == ticker] or [v]
     try:
-        data = build_eps_workbook(ticker, same, datetime.now(timezone.utc))
+        data = build_eps_workbook(ticker, [v], datetime.now(timezone.utc))
     except (OSError, ValueError, KeyError) as exc:
         return jsonify({"ok": False, "error": "eps_unavailable", "message": str(exc)[:200]}), 503
+    name = f"{ticker}-v{v['version_no']}-{rv_id}-eps.xlsx"
     return Response(data, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f'attachment; filename="{ticker}-eps-nowcast.xlsx"',
-                             "Cache-Control": "no-store"})
+                    headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
 
 
 @bp.get("/api/ui/reports/<rv_id>.pdf")

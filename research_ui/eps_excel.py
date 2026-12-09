@@ -1,6 +1,5 @@
-"""W13-A: Excel download of the quarter EPS nowcast for every published report version of one ticker.
-
-One row per published report version (each version's own data cutoff), with low / base / high. Inputs are typed in
+"""W13-A: Excel download of the quarter EPS nowcast of one published report version (at its own data cutoff),
+with low / base / high. Inputs are typed in
 as values (blue) with their evidence id and availability time; the ratios and the estimates are Excel formulas
 (black), so the sheet recalculates if an input is edited. Added after the formal experiment: not scored, not in any
 report or PDF, 0 LLM calls.
@@ -126,7 +125,7 @@ def build_workbook(ticker: str, versions: list[dict[str, Any]], generated_at: da
     titles = ["報告版本", "報告版本 ID", "Agent 版本", "模型／prompt", "資料截止（台北）", "發布時間（台北）", "狀態",
               "推估對象", "推估基準時間（台北）", "季營收（億元）", "低（元）", "中（元）", "高（元）", "說明"]
     _header(summary, 3, titles, [10, 40, 11, 36, 18, 18, 22, 10, 20, 14, 10, 10, 10, 64])
-    summary["A1"] = f"{ticker} {company}　當季 EPS 推估（{LABEL}）"
+    summary["A1"] = f"{ticker} {company}　報告第 {versions[0]['version_no']} 版的當季 EPS 推估（{LABEL}）" if len(versions) == 1 else f"{ticker} {company}　當季 EPS 推估（{LABEL}）"
     summary["A1"].font = Font(name=FONT, bold=True, size=13)
     summary["A2"] = "EPS ≈ 季營收 × 近四季「EPS／營收」的最低、平均、最高。季營收與比率見「月營收」「近四季」兩頁；本頁數字為公式。"
     summary["A2"].font = Font(name=FONT, color="6B6A60")
@@ -177,7 +176,8 @@ def build_workbook(ticker: str, versions: list[dict[str, Any]], generated_at: da
     lines = [
         f"標示：{LABEL}",
         f"產生時間（台北）：{generated_at.astimezone(TPE):%Y-%m-%d %H:%M}",
-        "範圍：這檔股票每一個已發布報告版本，各用自己的資料截止時間推估；同一批資料截止的版本，結果相同。",
+        ("範圍：" + "、".join(f"報告第 {v['version_no']} 版（{v['report_version_id']}）" for v in versions)
+         + "，用該版本自己的資料截止時間推估。"),
         "方法：推估對象＝資料截止前已有財報的最後一季的下一季。三個月營收不齊就不推估。",
         "　　　該季財報在資料截止前已公布的，改做「回溯推估」：同一套公式，只用財報公布前一秒已公布的資料（推估基準時間欄）；不和公布的 EPS 比較誤差。",
         "　　　EPS ≈ 季營收 × 近四季「EPS／營收」的最低（低）、平均（中）、最高（高）。用每季自己的 EPS，所以不需要股數。",

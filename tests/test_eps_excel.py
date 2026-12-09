@@ -84,15 +84,18 @@ def client(tmp_path, clock):
     return make_app(tmp_path, clock).test_client()
 
 
-def test_route_downloads_the_tickers_workbook(client, monkeypatch):
+def test_route_downloads_only_the_chosen_version(client, monkeypatch):
     monkeypatch.setattr(research_ui, "_reports", lambda: _Store([
         _v("2317", 1, "2026-10-30T21:00:00+08:00"), _v("2317", 2, "2026-10-30T21:00:00+08:00"),
         _v("2330", 2, "2026-11-06T21:00:00+08:00")]))
-    r = client.get("/api/ui/reports/rv-2317-2/eps.xlsx")
+    r = client.get("/api/ui/reports/rv-2317-1/eps.xlsx")
     assert r.status_code == 200
-    assert r.headers["Content-Disposition"] == 'attachment; filename="2317-eps-nowcast.xlsx"'
-    s = load_workbook(io.BytesIO(r.data))["推估摘要"]
-    assert [s.cell(row=x, column=2).value for x in (4, 5)] == ["rv-2317-1", "rv-2317-2"]  # 2330 not included
+    assert r.headers["Content-Disposition"] == 'attachment; filename="2317-v1-rv-2317-1-eps.xlsx"'
+    wb = load_workbook(io.BytesIO(r.data))
+    s = wb["推估摘要"]
+    assert s["B4"].value == "rv-2317-1" and s["A5"].value is None  # version 2 and 2330 are not included
+    assert "報告第 1 版" in s["A1"].value
+    assert {row[0] for row in wb["月營收"].iter_rows(min_row=2, values_only=True) if row[0] and row[0].startswith("第")} == {"第 1 版"}
 
 
 def test_route_refuses_fixtures_unknown_versions_and_reports_a_down_store(client, monkeypatch):
@@ -102,4 +105,4 @@ def test_route_refuses_fixtures_unknown_versions_and_reports_a_down_store(client
     assert client.get("/api/ui/reports/rv-fixture-2454-0002/eps.xlsx").status_code == 404
     assert client.get("/api/ui/reports/rv-unknown/eps.xlsx").status_code == 404
     monkeypatch.setattr(research_ui, "_reports", lambda: DownStore())
-    assert client.get("/api/ui/reports/rv-2317-2/eps.xlsx").status_code == 503
+    assert client.get("/api/ui/reports/rv-2317-2/eps.xlsx").status_code == 503  # store down: say so, not 404

@@ -51,11 +51,11 @@
     return `<a class="btn-link" href="${esc(r.pdf_url)}" target="_blank" rel="noopener">預覽 PDF</a>
       <a class="btn-link" href="${esc(r.download_url)}" download>下載 PDF</a>`;
   }
-  // W13-A: EPS nowcast for every published version of this ticker, as Excel (after the experiment, not scored)
+  // W13-A: EPS nowcast of this report version, as Excel (after the experiment, not scored)
   function epsExcelLink(r) {
     if (r.synthetic_fixture || !r.report_version_id || r.run_label === "MOCK") return "";
     return `<dt>EPS 推估</dt><dd><a class="btn-link" href="/api/ui/reports/${encodeURIComponent(r.report_version_id)}/eps.xlsx" download>下載 EPS 推估（Excel）</a>
-      <div class="hint" style="margin:4px 0 0">各報告版本的當季 EPS 推估（低／中／高）；實驗後新增、未納入正式評估，不是報告或 PDF 的一部分。</div></dd>`;
+      <div class="hint" style="margin:4px 0 0">這個報告版本（第 ${esc(r.version_no)} 版）的當季 EPS 推估（低／中／高）；實驗後新增、未納入正式評估，不是報告或 PDF 的一部分。</div></dd>`;
   }
   // JSON responses come back with sorted keys ("10.0%" before "8.0%"); order WACC / g numerically.
   function numKeys(o) { return Object.keys(o).sort((a, b) => parseFloat(a) - parseFloat(b)); }
