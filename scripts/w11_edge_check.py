@@ -131,10 +131,10 @@ def main() -> None:
                 page.route(re.compile(r".*/api/ui/reports/rv-[^/.]+$"), on_report)
                 page.route(re.compile(r".*/api/ui/evidence/.*"), on_evidence)
                 page.goto(f"{a.base}/research", wait_until="networkidle")
-                page.wait_for_selector(".report-card [data-open-report]")
+                page.wait_for_function("[...document.querySelectorAll('#reportSelect option')].some(o => o.value)")
                 list_check = page.evaluate(OVERFLOW_JS)
-                rv = page.eval_on_selector_all(".report-card", "els => els.map(e => e.dataset.report).filter(r => !r.includes('fixture'))")[0]
-                page.click(f'.report-card[data-report="{rv}"] [data-open-report]')
+                rv = page.eval_on_selector_all("#reportSelect option", "os => os.map(o => o.value).filter(v => v && !v.includes('fixture'))")[0]
+                page.select_option("#reportSelect", rv)
                 page.wait_for_selector("#reportPanel .claim")
                 page.wait_for_timeout(300)
                 report_check = page.evaluate(OVERFLOW_JS)

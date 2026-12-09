@@ -1,7 +1,7 @@
 """W13-A: Excel download of the quarter EPS nowcast of one published report version (at its own data cutoff),
-with low / base / high. Inputs are typed in
-as values (blue) with their evidence id and availability time; the ratios and the estimates are Excel formulas
-(black), so the sheet recalculates if an input is edited. Added after the formal experiment: not scored, not in any
+with low / base / high, laid out on one sheet read top to bottom (result, quarter revenue, four-quarter ratios,
+notes). Inputs are values (blue) and the ratios and estimates are Excel formulas (black), so the sheet
+recalculates if an input is edited; the evidence behind every input is on 來源明細. Added after the formal experiment: not scored, not in any
 report or PDF, 0 LLM calls.
 """
 
@@ -14,20 +14,25 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from openpyxl import Workbook
-from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-from openpyxl.utils import get_column_letter
 
 from .eps_nowcast import CAVEATS, LABEL, nowcast
 
 TPE = ZoneInfo("Asia/Taipei")
 FONT = "Arial"
-INPUT = Font(name=FONT, color="0000FF")
-FORMULA = Font(name=FONT, color="000000")
-LINK = Font(name=FONT, color="008000")
-BOLD = Font(name=FONT, bold=True)
+INPUT = Font(name=FONT, size=11, color="0000FF")
+FORMULA = Font(name=FONT, size=11, color="000000")
+NORMAL = Font(name=FONT, size=11)
+MUTED = Font(name=FONT, size=11, color="6B6A60")
+BOLD = Font(name=FONT, size=11, bold=True)
+TITLE = Font(name=FONT, size=15, bold=True)
+SECTION = Font(name=FONT, size=12, bold=True, color="2563EB")
+BIG = Font(name=FONT, size=16, bold=True)
 HEAD_FILL = PatternFill("solid", fgColor="EAF2FE")
-THIN = Border(bottom=Side(style="thin", color="E6E4DD"))
+LINE = Border(bottom=Side(style="thin", color="C9C6BC"))
+TOP = Border(top=Side(style="thin", color="C9C6BC"))
+RIGHT = Alignment(horizontal="right")
+RATIO = "0.000000"
 STATUS = {"estimated": "已推估", "already_reported": "季報已公布・不推估", "insufficient": "資料不足・不推估",
           "no_snapshot": "無對應快照・不推估"}
 
@@ -60,143 +65,183 @@ def _status(r: dict[str, Any]) -> str:
     return STATUS.get(r["status"], r["status"])
 
 
-def _header(ws, row: int, titles: list[str], widths: list[int]) -> None:
-    for i, (t, w) in enumerate(zip(titles, widths), start=1):
-        c = ws.cell(row=row, column=i, value=t)
-        c.font, c.fill, c.alignment = BOLD, HEAD_FILL, Alignment(wrap_text=True, vertical="center")
-        ws.column_dimensions[get_column_letter(i)].width = w
-    ws.freeze_panes = ws.cell(row=row + 1, column=1)
+def _style(c, font=None, fmt=None, fill=None, align=None, border=None):
+    if font is not None:
+        c.font = font
+    if fmt:
+        c.number_format = fmt
+    if fill is not None:
+        c.fill = fill
+    if align is not None:
+        c.alignment = align
+    if border is not None:
+        c.border = border
+    return c
+
+
+def _head_row(ws, row: int, titles: list[str]) -> None:
+    for i, t in enumerate(titles, start=1):
+        _style(ws.cell(row=row, column=i, value=t), BOLD, fill=HEAD_FILL, border=LINE)
+
+
+def _fit_width(ws) -> None:
+    """Print on A4 portrait, one page wide."""
+    ws.page_setup.orientation, ws.page_setup.paperSize = "portrait", ws.PAPERSIZE_A4
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+
+
+def _section(ws, row: int, text: str) -> None:
+    _style(ws.cell(row=row, column=1, value=text), SECTION)
+
+
+def _version_sheet(ws, ticker: str, company: str, v: dict[str, Any], r: dict[str, Any]) -> list[tuple]:
+    """One report version on one sheet, read top to bottom: result, the quarter revenue, the four-quarter ratios,
+    notes. Returns the source rows for the 來源明細 sheet."""
+    rep = v["report"]
+    est = _block(r)
+    retro = r["status"] == "already_reported"
+    target = r.get("target_period") or ""
+    for col, w in zip("ABCDE", (24, 18, 18, 18, 26)):
+        ws.column_dimensions[col].width = w
+    ws.sheet_view.showGridLines = False
+
+    _style(ws["A1"], TITLE).value = f"{ticker} {company}　{target} EPS {'回溯推估' if retro else '推估'}".strip()
+    _style(ws["A2"], MUTED).value = (f"報告第 {v['version_no']} 版・資料截止 {_local(rep['cutoff_at'])}・"
+                                     f"{agent_label(rep.get('prompt_versions'))}・{LABEL}")
+
+    # ---- result ----
+    _head_row(ws, 4, ["推估 EPS（元）", "低", "中", "高"])
+    _style(ws["A5"], BOLD).value = target or "—"
+    _style(ws["A6"], MUTED).value = "推估基準時間"
+    base_time = (r.get("retro") or {}).get("as_of") if retro else rep["cutoff_at"]
+    _style(ws["B6"], MUTED).value = _local(base_time) if (est or retro) else "—"
+    _style(ws["A7"], MUTED).value = "狀態"
+    _style(ws["B7"], MUTED).value = _status(r)
+    note = ""
+    if retro:
+        ri = r["reported"]
+        note = f"這一季的季報在資料截止前已公布（{_local(ri['available_at'])}"
+        if ri.get("eps") is not None:
+            note += f"，EPS {ri['eps']:.2f} 元"
+        note += "）。"
+        note += ("下面是只用季報公布前已公布的資料所做的回溯推估，不和公布的 EPS 比較誤差。" if est
+                 else f"回溯推估：{(r.get('retro') or {}).get('message', '無法推估。')}")
+    elif not est:
+        note = r.get("message") or ""
+    if note:
+        ws.merge_cells("A8:E8")
+        _style(ws["A8"], NORMAL, align=Alignment(wrap_text=True, vertical="top")).value = note
+        ws.row_dimensions[8].height = 16 * -(-len(note) // 46) + 2
+    sources: list[tuple] = []
+    if not est:
+        for col in "BCD":
+            _style(ws[f"{col}5"], BIG, align=RIGHT).value = "—"
+        row = 10
+    else:
+        # ---- ① quarter revenue ----
+        row = 10
+        _section(ws, row, "① 季營收")
+        _head_row(ws, row + 1, ["月份", "營收（億元）", "公布時間", "", "來源證據 ID"])
+        first = row + 2
+        row = first
+        for x in est["revenue_inputs"]:
+            sign = -1 if str(x["month"]).startswith("減 ") else 1  # cumulative-minus-quarters path (2330 style)
+            _style(ws.cell(row=row, column=1, value=x["month"]), NORMAL)
+            _style(ws.cell(row=row, column=2, value=sign * round(x["value"], 2)), INPUT, "#,##0.00;(#,##0.00)")
+            _style(ws.cell(row=row, column=3, value=_local(x["available_at"])), MUTED)
+            _style(ws.cell(row=row, column=5, value=x["evidence_id"]), MUTED)
+            sources.append((f"月營收 {x['month']}", x["evidence_id"], _local(x["available_at"]), x.get("quote") or ""))
+            row += 1
+        rev_cell = f"B{row}"
+        _style(ws.cell(row=row, column=1, value="季營收合計"), BOLD, border=TOP)
+        _style(ws.cell(row=row, column=2, value=f"=SUM(B{first}:B{row - 1})"), Font(name=FONT, bold=True), "#,##0.00", border=TOP)
+        for col in (3, 4, 5):
+            ws.cell(row=row, column=col).border = TOP
+
+        # ---- ② four quarters ----
+        row += 2
+        _section(ws, row, "② 近四季 EPS／營收")
+        _head_row(ws, row + 1, ["財報期", "營收（億元）", "EPS（元）", "EPS／營收", "公布時間"])
+        qfirst = row + 2
+        row = qfirst
+        for q in est["ratio_quarters"]:
+            _style(ws.cell(row=row, column=1, value=q["period"]), NORMAL)
+            _style(ws.cell(row=row, column=2, value=q["revenue"]), INPUT, "#,##0.00")
+            _style(ws.cell(row=row, column=3, value=q["eps"]), INPUT, "0.00")
+            _style(ws.cell(row=row, column=4, value=f'=IF(B{row}=0,"",C{row}/B{row})'), FORMULA, RATIO)
+            _style(ws.cell(row=row, column=5, value=_local(q["available_at"])), MUTED)
+            src = {"mops_direct": "MOPS", "finmind_quarterly": "FinMind（推算）"}.get(q.get("eps_source"), q.get("eps_source") or "")
+            sources.append((f"季報 {q['period']}", src, _local(q["available_at"]), f"營收 {q['revenue']:,.2f} 億元、EPS {q['eps']:.2f} 元"))
+            row += 1
+        qlast = row - 1
+        ratio = {}
+        for label, fn in (("最低", "MIN"), ("平均", "AVERAGE"), ("最高", "MAX")):
+            _style(ws.cell(row=row, column=3, value=label), MUTED, align=RIGHT, border=TOP if label == "最低" else None)
+            _style(ws.cell(row=row, column=4, value=f"={fn}(D{qfirst}:D{qlast})"), FORMULA, RATIO, border=TOP if label == "最低" else None)
+            ratio[label] = f"D{row}"
+            row += 1
+        for col, key in (("B", "最低"), ("C", "平均"), ("D", "最高")):
+            _style(ws[f"{col}5"], BIG, "0.00", align=RIGHT).value = f"={rev_cell}*{ratio[key]}"
+
+    # ---- ③ notes ----
+    row += 1
+    _section(ws, row, "說明")
+    lines = ["EPS ≈ 季營收 × 近四季「EPS／營收」的最低（低）、平均（中）、最高（高）；用每季自己的 EPS，不需要股數。",
+             "藍字＝輸入值（取自與報告同一批的凍結快照），黑字＝公式；改輸入值會重新計算。", *CAVEATS]
+    for text in lines:
+        row += 1
+        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=5)
+        _style(ws.cell(row=row, column=1, value=f"・{text}"), MUTED, align=Alignment(wrap_text=True, vertical="top"))
+        ws.row_dimensions[row].height = 16 * -(-len(text) // 46)
+    ws.freeze_panes = "A4"
+    _fit_width(ws)
+    return sources
 
 
 def build_workbook(ticker: str, versions: list[dict[str, Any]], generated_at: datetime) -> bytes:
-    """``versions``: the ticker's published report versions (store rows with ``report``), any order."""
+    """``versions``: published report versions (store rows with ``report``); the route passes only the one being
+    viewed. Each version gets one sheet; a 來源明細 sheet lists the evidence behind every input."""
     versions = sorted(versions, key=lambda v: v["version_no"])
     results = [(v, nowcast(ticker, v["report"]["cutoff_at"], v["report_version_id"])) for v in versions]
     company = next((r.get("company") for _, r in results if r.get("company")), "")
 
     wb = Workbook()
-    info = wb.active
-    info.title = "說明"
-    summary = wb.create_sheet("推估摘要")
-    months = wb.create_sheet("月營收")
-    quarters = wb.create_sheet("近四季")
-
-    # ---- inputs: monthly revenue (values) ----
-    _header(months, 1, ["報告版本", "月份", "營收（億元）", "來源證據 ID", "可得時間（台北）", "原文摘錄"],
-            [12, 22, 16, 30, 20, 60])
-    mrow = 2
-    # ---- inputs: last four quarters (values) + ratio (formula) ----
-    _header(quarters, 1, ["報告版本", "財報期", "營收（億元）", "EPS（元）", "EPS 來源", "可得時間（台北）", "EPS／營收"],
-            [12, 12, 16, 12, 18, 20, 14])
-    qrow = 2
+    wb.remove(wb.active)
+    src_rows: list[tuple] = []
     for v, r in results:
-        key = f"第 {v['version_no']} 版"
-        r = _block(r)
-        if r is None:
-            continue
-        for x in r["revenue_inputs"]:
-            sign = -1 if str(x["month"]).startswith("減 ") else 1  # cumulative-minus-quarters path (2330 style)
-            months.cell(row=mrow, column=1, value=key).font = FORMULA
-            months.cell(row=mrow, column=2, value=x["month"]).font = FORMULA
-            c = months.cell(row=mrow, column=3, value=sign * round(x["value"], 2))
-            c.font, c.number_format = INPUT, "#,##0.00;(#,##0.00);-"
-            months.cell(row=mrow, column=4, value=x["evidence_id"]).font = FORMULA
-            months.cell(row=mrow, column=5, value=_local(x["available_at"])).font = FORMULA
-            months.cell(row=mrow, column=6, value=x.get("quote") or "").font = FORMULA
-            mrow += 1
-        for q in r["ratio_quarters"]:
-            quarters.cell(row=qrow, column=1, value=key).font = FORMULA
-            quarters.cell(row=qrow, column=2, value=q["period"]).font = FORMULA
-            c = quarters.cell(row=qrow, column=3, value=q["revenue"])
-            c.font, c.number_format = INPUT, "#,##0.00"
-            c = quarters.cell(row=qrow, column=4, value=q["eps"])
-            c.font, c.number_format = INPUT, "0.00"
-            src = {"mops_direct": "MOPS", "finmind_quarterly": "FinMind（推算）"}.get(q.get("eps_source"), q.get("eps_source") or "")
-            quarters.cell(row=qrow, column=5, value=src).font = FORMULA
-            quarters.cell(row=qrow, column=6, value=_local(q["available_at"])).font = FORMULA
-            c = quarters.cell(row=qrow, column=7, value=f"=IF(C{qrow}=0,\"\",D{qrow}/C{qrow})")
-            c.font, c.number_format = FORMULA, "0.000000"
-            qrow += 1
-    m_last, q_last = max(mrow - 1, 2), max(qrow - 1, 2)
-    months.cell(row=mrow + 1, column=1, value="藍字為輸入值（取自凍結快照的證據段落）；來源證據 ID 對應網站來源抽屜與 data/manual/forward/。").font = Font(name=FONT, italic=True, color="6B6A60")
-    quarters.cell(row=qrow + 1, column=1, value="藍字為輸入值（財報快照 data/forward/）；EPS／營收 為公式。").font = Font(name=FONT, italic=True, color="6B6A60")
+        ws = wb.create_sheet("EPS 推估" if len(results) == 1 else f"第 {v['version_no']} 版")
+        rows = _version_sheet(ws, ticker, company, v, r)
+        src_rows += [(f"第 {v['version_no']} 版", *x) for x in rows]
 
-    # ---- summary: one row per report version; estimates are formulas over the input sheets ----
-    titles = ["報告版本", "報告版本 ID", "Agent 版本", "模型／prompt", "資料截止（台北）", "發布時間（台北）", "狀態",
-              "推估對象", "推估基準時間（台北）", "季營收（億元）", "低（元）", "中（元）", "高（元）", "說明"]
-    _header(summary, 3, titles, [10, 40, 11, 36, 18, 18, 22, 10, 20, 14, 10, 10, 10, 64])
-    summary["A1"] = f"{ticker} {company}　報告第 {versions[0]['version_no']} 版的當季 EPS 推估（{LABEL}）" if len(versions) == 1 else f"{ticker} {company}　當季 EPS 推估（{LABEL}）"
-    summary["A1"].font = Font(name=FONT, bold=True, size=13)
-    summary["A2"] = "EPS ≈ 季營收 × 近四季「EPS／營收」的最低、平均、最高。季營收與比率見「月營收」「近四季」兩頁；本頁數字為公式。"
-    summary["A2"].font = Font(name=FONT, color="6B6A60")
-    row = 4
-    for v, r in results:
+    src = wb.create_sheet("來源明細")
+    for col, w in zip("ABCDE", (10, 22, 28, 18, 70)):
+        src.column_dimensions[col].width = w
+    _style(src["A1"], TITLE).value = f"{ticker} {company}　推估用到的資料"
+    info = [("產生時間", f"{generated_at.astimezone(TPE):%Y-%m-%d %H:%M}（台北）")]
+    for v in versions:
         rep = v["report"]
-        key = f"第 {v['version_no']} 版"
-        est = _block(r)
-        base_time = (r.get("retro") or {}).get("as_of") if r["status"] == "already_reported" else rep["cutoff_at"]
-        vals = [key, v["report_version_id"], agent_label(rep.get("prompt_versions")),
-                f"{rep.get('model_id') or '—'}・{', '.join(rep.get('prompt_versions') or []) or '—'}",
-                _local(rep["cutoff_at"]), _local(v.get("published_at")), _status(r),
-                r.get("target_period") or "", _local(base_time) if (est or r["status"] == "already_reported") else ""]
-        for i, val in enumerate(vals, start=1):
-            summary.cell(row=row, column=i, value=val).font = FORMULA
-        if est:
-            rev = f"SUMIFS('月營收'!$C$2:$C${m_last},'月營收'!$A$2:$A${m_last},$A{row})"
-            rng = f"'近四季'!$G$2:$G${q_last},'近四季'!$A$2:$A${q_last},$A{row}"
-            for col, f in ((10, f"={rev}"), (11, f"=J{row}*_xlfn.MINIFS({rng})"), (12, f"=J{row}*AVERAGEIFS({rng})"),
-                           (13, f"=J{row}*_xlfn.MAXIFS({rng})")):
-                c = summary.cell(row=row, column=col, value=f)
-                c.font, c.number_format = (LINK if col == 10 else FORMULA), ("#,##0.00" if col == 10 else "0.00")
-        note = ""
-        if r["status"] == "estimated":
-            note = "只用資料截止前已公布的月營收與季報；不是正式評估、不是投資建議。"
-        elif r["status"] == "already_reported":
-            rep_info = r["reported"]
-            note = f"{r.get('target_period')} 季報在資料截止前已公布：{_local(rep_info['available_at'])}（{rep_info['evidence_id']}）"
-            if rep_info.get("eps") is not None:
-                note += f"，公布的 EPS {rep_info['eps']:.2f} 元（{rep_info['eps_evidence_id']}）"
-            note += "。"
-            note += ("回溯推估只用季報公布前已公布的資料，不和公布的 EPS 比較誤差。" if est
-                     else f"回溯推估：{(r.get('retro') or {}).get('message', '無法推估。')}")
-        else:
-            note = r.get("message") or ""
-        c = summary.cell(row=row, column=14, value=note)
-        c.font, c.alignment = FORMULA, Alignment(wrap_text=True, vertical="top")
-        for col in range(1, 15):
-            summary.cell(row=row, column=col).border = THIN
+        info += [(f"第 {v['version_no']} 版", f"{v['report_version_id']}・發布 {_local(v.get('published_at'))}・"
+                  f"{rep.get('model_id') or '—'}・{', '.join(rep.get('prompt_versions') or []) or '—'}")]
+    info += [("資料來源", "data/forward/financial-snapshots-YYYY-MM-DD.json（季報）、data/manual/forward/evidence-YYYY-MM-DD.csv（月營收、公告）")]
+    row = 2
+    for k, val in info:
+        _style(src.cell(row=row, column=1, value=k), MUTED)
+        src.merge_cells(start_row=row, start_column=2, end_row=row, end_column=5)
+        _style(src.cell(row=row, column=2, value=val), NORMAL)
         row += 1
-    if any(_block(r) for _, r in results):
-        summary["K3"].comment = Comment("以近四季「EPS／營收」的最低值計算（情境範圍，不是信賴區間）。", "fintech-agent")
-    summary.freeze_panes = "C4"
+    row += 1
+    _head_row(src, row, ["報告版本", "項目", "來源", "公布時間", "原文摘錄"])
+    src.freeze_panes = src.cell(row=row + 1, column=1)
+    for x in src_rows:
+        row += 1
+        for i, val in enumerate(x, start=1):
+            _style(src.cell(row=row, column=i, value=val), NORMAL,
+                   align=Alignment(wrap_text=True, vertical="top") if i == 5 else None)
+    src.sheet_view.showGridLines = False
+    _fit_width(src)
 
-    # ---- notes ----
-    info["A1"] = f"{ticker} {company}　當季 EPS 推估"
-    info["A1"].font = Font(name=FONT, bold=True, size=14)
-    lines = [
-        f"標示：{LABEL}",
-        f"產生時間（台北）：{generated_at.astimezone(TPE):%Y-%m-%d %H:%M}",
-        ("範圍：" + "、".join(f"報告第 {v['version_no']} 版（{v['report_version_id']}）" for v in versions)
-         + "，用該版本自己的資料截止時間推估。"),
-        "方法：推估對象＝資料截止前已有財報的最後一季的下一季。三個月營收不齊就不推估。",
-        "　　　該季財報在資料截止前已公布的，改做「回溯推估」：同一套公式，只用財報公布前一秒已公布的資料（推估基準時間欄）；不和公布的 EPS 比較誤差。",
-        "　　　EPS ≈ 季營收 × 近四季「EPS／營收」的最低（低）、平均（中）、最高（高）。用每季自己的 EPS，所以不需要股數。",
-        "來源：data/forward/financial-snapshots-YYYY-MM-DD.json（季報）、data/manual/forward/evidence-YYYY-MM-DD.csv（月營收與公告），與報告同一批凍結快照。",
-        "格式：藍字＝輸入值，黑字＝公式，綠字＝跨頁引用。修改輸入值後，摘要會重新計算。",
-        "",
-        "限制：",
-        *[f"・{c}" for c in CAVEATS],
-        "・這份 Excel 不是已發布報告的一部分；報告與 PDF 的內容和 hash 都沒有改變。",
-    ]
-    for i, text in enumerate(lines, start=3):
-        info.cell(row=i, column=1, value=text).font = Font(name=FONT)
-    info.column_dimensions["A"].width = 120
-    wb.active = 1  # open on the summary
-    for ws in (info, summary, months, quarters):
-        for r_ in ws.iter_rows():
-            for c in r_:
-                if c.font is None or c.font.name != FONT:
-                    c.font = Font(name=FONT, bold=c.font.bold if c.font else False, color=c.font.color if c.font else None)
+    wb.active = 0
     wb.calculation.fullCalcOnLoad = True
     buf = io.BytesIO()
     wb.save(buf)
