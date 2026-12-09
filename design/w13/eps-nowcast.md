@@ -65,3 +65,27 @@ Render 上線後未登入核對面板三張卡片與上表一致；`/api/ui/eps-
 ## 七、上線核對（2026-12-09 13:53，台北）
 
 Render 上 `GET /api/ui/eps-nowcast` 回 200：2317（報告第 2 版）已推估 2026Q3 低 3.75／中 5.01／高 6.10；2330（報告第 2 版）、2454（報告第 1 版）季報已公布、不推估（公布的 EPS 29.43、17.50），與第二節一致。面板截圖：`screenshots/S01-S06-final/S07-eps-nowcast-1440.jpg`、`-390.jpg`。
+## 八、報告詳情的 Excel 下載（12/09 組長決定）
+
+組長與 A 討論後決定：EPS 推估不改已發布的 PDF（發布時固定、pdf_hash 已記錄），改在「研究報告詳情」加一個按鈕「下載 EPS 推估（Excel）」，Excel 裡列出**這檔股票每一個已發布報告版本**的推估。
+
+| 項目 | 內容 |
+|---|---|
+| 路徑 | `GET /api/ui/reports/<報告版本 ID>/eps.xlsx`，檔名 `<代號>-eps-nowcast.xlsx`；FIXTURE 與不存在的版本回 404，版本庫連不上回 503 |
+| 「推估摘要」頁 | 每個報告版本一列：版本、版本 ID、Agent 版本、模型／prompt、資料截止、發布時間、狀態、推估對象、季營收、低／中／高、說明 |
+| 「月營收」「近四季」頁 | 輸入值（藍字）附來源證據 ID、可得時間與原文摘錄；「EPS／營收」與摘要的季營收、低／中／高都是 Excel 公式（黑字），改輸入值會重算 |
+| 「說明」頁 | 方法、來源檔案、標示「實驗後新增・未納入正式評估・0 次 LLM」與限制 |
+| Agent 版本 | 依 researcher prompt：researcher-v1.2.2 為 Agent v1，v1.2.3 起為 Agent v2（`handoff/agent-version-changes.md`）。一份 Excel 只有一檔股票，目前每檔的版本都屬同一個 Agent 版本 |
+
+同一批資料截止的版本結果相同：2317 第 1、2 版都是 10/30 截止，兩列都是低 3.75／中 5.01／高 6.10；2330 兩版、2454 第 1 版都是「季報已公布・不推估」。
+
+檔案由伺服器即時產生，公式沒有預先算好的值；Excel、Google 試算表開啟時會自動計算（已設定開啟時重算）。手機的檔案預覽可能看不到公式結果，要用 Excel 或試算表 App 開。本機用 LibreOffice 重算 2317 的檔案：16 個公式、0 個錯誤，低／中／高與面板一致。
+
+新增依賴：`requirements.txt` 加 `openpyxl`（Render 部署時安裝）。
+
+| 檢查 | 結果 |
+|---|---|
+| `python3 -m pytest -q` | 591 passed（新增 `tests/test_eps_excel.py` 5 項） |
+| `python scripts/build_freeze.py --verify --strict` | 凍結紀錄一致 |
+| 邊界檢查 15 次、純讀點擊檢查 | 溢出 0、錯誤 0；模型呼叫與對外連線 0（`ui/v12-rc2-eps-excel-click-check.json`） |
+| 按鈕 | 1440 寬高 34 px、390 寬高 40 px，點擊下載 `<代號>-eps-nowcast.xlsx`（`design/w13/eps-excel-button-390.png`） |

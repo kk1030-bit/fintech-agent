@@ -51,6 +51,12 @@
     return `<a class="btn-link" href="${esc(r.pdf_url)}" target="_blank" rel="noopener">預覽 PDF</a>
       <a class="btn-link" href="${esc(r.download_url)}" download>下載 PDF</a>`;
   }
+  // W13-A: EPS nowcast for every published version of this ticker, as Excel (after the experiment, not scored)
+  function epsExcelLink(r) {
+    if (r.synthetic_fixture || !r.report_version_id || r.run_label === "MOCK") return "";
+    return `<dt>EPS 推估</dt><dd><a class="btn-link" href="/api/ui/reports/${encodeURIComponent(r.report_version_id)}/eps.xlsx" download>下載 EPS 推估（Excel）</a>
+      <div class="hint" style="margin:4px 0 0">各報告版本的當季 EPS 推估（低／中／高）；實驗後新增、未納入正式評估，不是報告或 PDF 的一部分。</div></dd>`;
+  }
   // JSON responses come back with sorted keys ("10.0%" before "8.0%"); order WACC / g numerically.
   function numKeys(o) { return Object.keys(o).sort((a, b) => parseFloat(a) - parseFloat(b)); }
   function num(v, nd = 2) { return v === null || v === undefined ? "NA" : Number(v).toLocaleString("zh-TW", { minimumFractionDigits: nd, maximumFractionDigits: nd }); }
@@ -620,6 +626,7 @@
         <dt>快照</dt><dd class="mono">${esc(r.source_snapshot_id)}</dd>
         <dt>模型／prompt</dt><dd>${esc(r.model_id || (r.synthetic_fixture ? "無（FIXTURE，非 Agent 產出）" : "無（MOCK 不呼叫模型）"))}・${esc(r.prompt_version)}</dd>
         <dt>PDF</dt><dd>${esc(PDF_TEXT[r.pdf_status] || "未提供")} ${pdfLinks(r)}</dd>
+        ${epsExcelLink(r)}
         ${r.report_hash ? `<dt>報告 hash</dt><dd class="mono">${esc(r.report_hash.slice(0, 16))}…</dd>` : ""}
       </dl>
       ${r.run_label === "MOCK" ? `<p class="hint warn-line">MOCK 測試報告：模型決策為預錄腳本，工具結果為真實快照輸出；不是研究結論。</p>` : ""}
