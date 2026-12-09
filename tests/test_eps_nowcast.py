@@ -10,7 +10,6 @@ import json
 
 import pytest
 
-import research_ui
 from research_ui import eps_nowcast as en
 
 
@@ -100,41 +99,3 @@ def test_evidence_published_after_the_cutoff_is_never_used(tmp_path, monkeypatch
     assert r["status"] == "estimated"  # the Q3 release came after the cutoff, so it does not count
     assert r["revenue"] == pytest.approx(300.0)
     assert r["estimate"] == {"low": 3.0, "base": 3.45, "high": 3.9}
-
-
-class _Store:
-    def __init__(self, versions):
-        self.versions = versions
-
-    def published_versions(self):
-        return self.versions
-
-
-def _v(ticker, no, cutoff):
-    return {"report_version_id": f"rv-{ticker}-{no}", "version_no": no, "report": {"ticker": ticker, "cutoff_at": cutoff}}
-
-
-@pytest.fixture()
-def client(tmp_path, clock):
-    from test_research_ui import make_app
-
-    return make_app(tmp_path, clock).test_client()
-
-
-def test_api_uses_each_tickers_latest_published_report(client, monkeypatch):
-    monkeypatch.setattr(research_ui, "_reports", lambda: _Store([
-        _v("2317", 1, "2026-09-30T17:30:00+08:00"), _v("2317", 2, "2026-10-30T21:00:00+08:00"),
-        _v("2330", 2, "2026-11-06T21:00:00+08:00")]))
-    body = client.get("/api/ui/eps-nowcast").get_json()
-    assert body["ok"] and body["label"].startswith("實驗後新增")
-    by = {x["ticker"]: x for x in body["items"]}
-    assert by["2317"]["report_version_no"] == 2 and by["2317"]["status"] == "estimated"
-    assert by["2330"]["status"] == "already_reported"
-
-
-def test_api_says_the_store_is_down_instead_of_an_empty_panel(client, monkeypatch):
-    from test_w12_store_down import DownStore
-
-    monkeypatch.setattr(research_ui, "_reports", lambda: DownStore())
-    r = client.get("/api/ui/eps-nowcast")
-    assert r.status_code == 503 and r.get_json()["error"] == "report_store_unavailable"

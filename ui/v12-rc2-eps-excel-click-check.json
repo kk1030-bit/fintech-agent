@@ -24,10 +24,6 @@
     },
     {
      "method": "GET",
-     "url": "/api/ui/eps-nowcast"
-    },
-    {
-     "method": "GET",
      "url": "/api/ui/replays"
     }
    ],
@@ -139,10 +135,6 @@
     {
      "method": "GET",
      "url": "/api/ui/comparison/2454"
-    },
-    {
-     "method": "GET",
-     "url": "/api/ui/eps-nowcast"
     },
     {
      "method": "GET",

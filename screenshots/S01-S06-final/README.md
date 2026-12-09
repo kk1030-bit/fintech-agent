@@ -22,7 +22,6 @@
 | `S06-mobile-report-pdf-buttons-2330-v2-375.jpg` | S06 手機報告 | 同 S04 | 同 S04 | LIVE | 手機寬度沒有溢出；「預覽 PDF／下載 PDF」按鈕高 40 px、沒被遮住 |
 | `S06-mobile-pdf-preview-2330-v2-375.jpg` | S06 手機 PDF | `/api/ui/reports/rv-db6b0e1b-….pdf` | 同 S04 | LIVE | 手機尺寸按「預覽 PDF」直接開啟 3 頁 PDF（內建瀏覽器的檢視器；實機畫面依手機系統而定） |
 | `S01b-header-1440.jpg` | 頁首 | `/research` | — | LIVE 網站 | 新標題與 logo，以及 MOCK／FIXTURE／REPLAY 說明 |
-| `S07-eps-nowcast-1440.jpg`／`-390.jpg` | 當季 EPS 推估（RC2 新增） | `/research` 最下方 | 依各檔最新已發布報告的資料截止 | LIVE 網站 | 2317 推估 2026Q3 低／中／高與每個輸入的來源和可得時間；2330、2454 截止前季報已公布所以不推估。**實驗後新增、未納入正式評估**，不是實驗結果 |
 
 ## 可播放的軌跡
 

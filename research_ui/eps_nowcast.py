@@ -242,18 +242,3 @@ def nowcast(ticker: str, cutoff_at: str, report_version_id: str | None = None) -
                     "retro": retro,
                     "message": f"{target} 的財報在資料截止前已公布，不需要推估；下面是回溯推估。"}
     return {**out, **_estimate(fin, rows, ticker, as_of)}
-
-
-def build(published: list[dict[str, Any]]) -> dict[str, Any]:
-    """One nowcast per ticker, at the cutoff of that ticker's latest published (non-fixture) report."""
-    latest: dict[str, dict[str, Any]] = {}
-    for v in published:
-        rep = v["report"]
-        t = rep["ticker"]
-        if t not in latest or v.get("version_no", 0) > latest[t].get("version_no", 0):
-            latest[t] = v
-    items = [nowcast(v["report"]["ticker"], v["report"]["cutoff_at"], v["report_version_id"])
-             for _, v in sorted(latest.items())]
-    for it, v in zip(items, [latest[k] for k in sorted(latest)]):
-        it["report_version_no"] = v.get("version_no")
-    return {"ok": True, "label": LABEL, "caveats": CAVEATS, "items": items}

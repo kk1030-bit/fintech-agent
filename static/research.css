@@ -131,11 +131,11 @@ button.danger { background: var(--panel); color: var(--danger); border: 1px soli
 .toolbar label { display: inline-flex; gap: 6px; align-items: center; color: var(--ink); }
 
 .reports { display: grid; gap: 8px; }
-.report-card, .eps-card {
+.report-card {
   border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 10px 12px; display: grid; gap: 6px;
 }
-.report-card header, .eps-card header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-.report-card header b, .eps-card header b { font-size: 14px; }
+.report-card header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.report-card header b { font-size: 14px; }
 .report-card .meta { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 2px 12px; font-size: 12px; color: var(--muted); }
 .report-card .meta span b { color: var(--ink); font-weight: 400; }
 .report-card .tags { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -273,13 +273,3 @@ button.danger { background: var(--panel); color: var(--danger); border: 1px soli
 #reportSection li, #reportSection dd, #reportSection .hint, #reportSection p,
 #drawerBody dd, #drawerBody p, #drawerBody li, .report-card .meta, .report-card .hint { overflow-wrap: anywhere; }
 
-/* W13-A: quarter EPS nowcast panel */
-#epsPanel .reports { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); align-items: start; }
-#epsPanel .eps-card { grid-template-columns: minmax(0, 1fr); align-content: start; min-width: 0; }
-#epsPanel .sens-table { min-width: 0; }
-.eps-range { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
-.eps-range div { border: 1px solid var(--line); border-radius: 8px; padding: 8px 4px; background: var(--panel); }
-.eps-range span { display: block; color: var(--muted); font-size: 12px; }
-.eps-range b { font-size: 20px; font-variant-numeric: tabular-nums; }
-.eps-range .eps-base { border-color: var(--blue); background: var(--blue-soft); }
-.eps-range .eps-base b { color: var(--blue-deep); }
