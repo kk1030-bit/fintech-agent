@@ -41,6 +41,26 @@ def test_a_quarter_already_reported_by_the_cutoff_is_not_estimated(ticker, cutof
     assert r["reported"]["eps"] == eps and r["reported"]["eps_evidence_id"] == ev
 
 
+def test_retro_nowcast_uses_only_what_was_public_before_the_quarter_was_reported():
+    r = en.nowcast("2330", "2026-11-06T21:00:00+08:00")["retro"]
+    assert r["as_of"] == "2026-10-15T15:21:37+08:00"  # one second before the Q3 earnings release
+    assert r["status"] == "estimated" and r["estimate"] == {"low": 26.33, "base": 28.83, "high": 32.05}
+    assert r["revenue"] == pytest.approx(14942.44)  # Jan–Sep cumulative (10/08) minus Q1, Q2
+    assert all(x["available_at"] <= r["as_of"] for x in r["revenue_inputs"] + r["ratio_quarters"])
+
+
+def test_retro_nowcast_says_which_months_are_missing():
+    r = en.nowcast("2454", "2026-11-13T21:00:00+08:00")["retro"]
+    assert r["status"] == "insufficient" and r["months_found"] == [8, 9]  # July is not in the snapshot
+
+
+def test_chinese_numeral_monthly_release_is_read():
+    rows = [{"id": "ev-x", "available_at": "2026-10-08T16:55:37+08:00",
+             "text": "聯發科技一百一十五年九月份自結合併營收淨額為新台幣553億9仟9佰萬元，較前月合併營收淨額新台幣641億8仟3佰萬元減少13.69%。"}]
+    found = en.monthly_revenue(rows, 2026)
+    assert found[9]["value"] == pytest.approx(553.99) and found[8]["value"] == pytest.approx(641.83)
+
+
 def test_a_cutoff_without_a_forward_snapshot_says_so():
     assert en.nowcast("2330", "2026-09-30T17:30:00+08:00")["status"] == "no_snapshot"
 

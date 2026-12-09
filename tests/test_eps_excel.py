@@ -34,9 +34,10 @@ def test_workbook_has_one_row_per_report_version_with_formulas_over_sourced_inpu
     s = wb["推估摘要"]
     assert [s.cell(row=r, column=1).value for r in (4, 5)] == ["第 1 版", "第 2 版"]
     assert s["C4"].value == "Agent v1" and s["G4"].value == "已推估" and s["H4"].value == "2026Q3"
-    assert s["I4"].value.startswith("=SUMIFS('月營收'!")
-    assert s["J4"].value.startswith("=I4*_xlfn.MINIFS(") and s["K4"].value.startswith("=I4*AVERAGEIFS(")
-    assert s["L4"].value.startswith("=I4*_xlfn.MAXIFS(")
+    assert s["I4"].value == "2026-10-30 21:00"
+    assert s["J4"].value.startswith("=SUMIFS('月營收'!")
+    assert s["K4"].value.startswith("=J4*_xlfn.MINIFS(") and s["L4"].value.startswith("=J4*AVERAGEIFS(")
+    assert s["M4"].value.startswith("=J4*_xlfn.MAXIFS(")
     m = wb["月營收"]
     rows = [r for r in m.iter_rows(min_row=2, values_only=True) if r[0] == "第 1 版"]
     assert [r[1] for r in rows] == ["2026-07", "2026-08", "2026-09"]
@@ -47,12 +48,22 @@ def test_workbook_has_one_row_per_report_version_with_formulas_over_sourced_inpu
     assert wb.calculation.fullCalcOnLoad
 
 
-def test_a_version_whose_quarter_was_already_reported_has_no_estimate():
+def test_an_already_reported_quarter_gets_a_retro_estimate_when_the_data_allow():
+    raw = build_workbook("2330", [_v("2330", 2, "2026-11-06T21:00:00+08:00")], datetime(2026, 12, 9, tzinfo=timezone.utc))
+    wb = load_workbook(io.BytesIO(raw))
+    s = wb["推估摘要"]
+    assert s["G4"].value == "季報已公布・回溯推估" and s["I4"].value == "2026-10-15 15:21"
+    assert s["K4"].value.startswith("=J4*_xlfn.MINIFS(") and "不和公布的 EPS 比較誤差" in s["N4"].value
+    months = [r for r in wb["月營收"].iter_rows(min_row=2, values_only=True) if r[0]]
+    assert sum(r[2] for r in months if isinstance(r[2], float)) == pytest.approx(14942.44)
+
+
+def test_a_retro_estimate_without_all_three_months_stays_empty():
     raw = build_workbook("2454", [_v("2454", 1, "2026-11-13T21:00:00+08:00", ("researcher-v1.2.5", "reviewer-v1.2.2"))],
                          datetime(2026, 12, 9, tzinfo=timezone.utc))
     s = load_workbook(io.BytesIO(raw))["推估摘要"]
-    assert s["C4"].value == "Agent v2" and s["G4"].value == "季報已公布・不推估"
-    assert s["J4"].value is None and "17.50" in s["M4"].value
+    assert s["C4"].value == "Agent v2" and s["G4"].value == "季報已公布・回溯資料不足"
+    assert s["K4"].value is None and "17.50" in s["N4"].value and "8 月、9 月" in s["N4"].value
 
 
 class _Store:
