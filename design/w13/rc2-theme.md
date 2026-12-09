@@ -47,3 +47,16 @@
 2. 重拍 S01–S06（`screenshots/S01-S06-final/`）交給 E 換圖。
 3. W13 的 3 分鐘備援錄影用新配色錄。
 4. 組長在 `release/` 記 RC2。
+
+## 五、上線核對（2026-12-09 13:53，台北）
+
+配色（PR #70）與 EPS 推估（PR #72）合併後，在 Render 未登入核對：
+
+| 項目 | 結果 |
+|---|---|
+| `static/research.css`、`static/research.js` | sha256 與 main 28176e6 的檔案相同（73ec8334…、1fbc124e…） |
+| 頁首 | 大標題「多智能體投資分析」＋F 字 logo |
+| 公開清單 | 6 筆（3 LIVE＋3 FIXTURE），版本庫正常 |
+| 3 份 PDF | sha256 仍等於各自的 pdf_hash |
+| 研究 API／MOCK 送出 | 401／403（線上仍不能啟動研究） |
+| S01–S06 | 13:54–13:57 全部重拍（`screenshots/S01-S06-final/`，PDF 預覽沿用 12/02） |
