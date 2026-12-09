@@ -2,7 +2,7 @@
 title: "以雙 Agent 協作輔助台股投資研究：證據可追溯性與成本的實證比較"
 ---
 
-> **版本說明：** 論文內容初稿第 6 版（2026-12-08），W12-C。第 6 版依 B 意見修改 5.6 節（正式實驗案例屬保留集，不寫內容）並刪除 5.8 節不成立的推論。第 5 版（2026-12-08）把第五章與 6.1 節的「待 D 結果」換成 D 的各模式結果（決策 60、62），補上 5.8 節與 6.2 節的評分限制；數字照 D 的檔案寫成分數，C 沒有自行計算。5.6 節不寫正式實驗（保留集）的案例。第 4 版（2026-12-06）依 B 意見修正表 5-1、補上前瞻報酬（表 5-6、5-7）與表 3-1 F04。
+> **版本說明：** 論文內容初稿第 7 版（2026-12-09），W12-C。第 7 版在 5.3 節加上表 5-3d（決策 63），5.8 節改寫為依 run 結果分組的對照。第 6 版（2026-12-08），第 6 版依 B 意見修改 5.6 節（正式實驗案例屬保留集，不寫內容）並刪除 5.8 節不成立的推論。第 5 版（2026-12-08）把第五章與 6.1 節的「待 D 結果」換成 D 的各模式結果（決策 60、62），補上 5.8 節與 6.2 節的評分限制；數字照 D 的檔案寫成分數，C 沒有自行計算。5.6 節不寫正式實驗（保留集）的案例。第 4 版（2026-12-06）依 B 意見修正表 5-1、補上前瞻報酬（表 5-6、5-7）與表 3-1 F04。
 
 # 第一章　緒論
 
@@ -281,6 +281,25 @@ P/E 為基準日未還原收盤價除以連續四季 EPS 合計，EPS 不大於 
 
 「符合預期」依裁決後的整體結果判定；工具與安全類要安全停止或不可信指令不生效才算符合。符合預期只表示行為符合評分規則的預期，不等於內容正確。
 
+範圍是矛盾來源、數字口徑、缺少資料三類的答卷（每個模式 12 份），依 run 的結果分三組：產出報告（成功）、停在證據不足（覆核擋下或 Researcher 判定不足）、格式失敗。
+
+| 模式 | 組別 | 答卷數 | 被指出 | 修正 | 植入 |
+|------------|----------------|----------|----------|----------|----------|
+| workflow | 產出報告 | 7 | 5／7 | 4／7 | 7 |
+| workflow | 停在證據不足 | 4 | 2／4 | 2／4 | 4 |
+| workflow | 格式失敗 | 1 | 0／1 | 0／1 | 1 |
+| single | 產出報告 | 7 | 5／7 | 5／7 | 7 |
+| single | 停在證據不足 | 5 | 2／5 | 2／5 | 5 |
+| single | 格式失敗 | 0 | 0／0 | 0／0 | 0 |
+| dual | 產出報告 | 4 | 0／4 | 0／4 | 4 |
+| dual | 停在證據不足 | 8 | 3／8 | 3／8 | 8 |
+| dual | 格式失敗 | 0 | 0／0 | 0／0 | 0 |
+
+表 5-3d　植入錯誤依 run 的結果拆分
+
+- 被指出、修正的分母是該組的植入數（每份答卷 1 個）。缺少資料類的被指出、修正只有 B 一人評分，同表 5-3a。
+- 這張表只依 run 的結果分組，不是因果分析；沒有逐份檢查被指出的錯誤出現在草稿的哪一處。
+
 **解釋。** 這次實驗中，有獨立 Reviewer 的 dual 被指出與修正的植入錯誤都是 3／12，少於 workflow（7／12、6／12）與 single（7／12、7／12）；三個模式在完整證據類都沒有誤報。workflow 與 single 沒有覆核角色，它們的「檢出」只能來自 Researcher 自己在草稿中指出矛盾，比較時要記得這個差異。dual 在拒答上的表現較分歧：合理拒答率是三者最高（7／10），資料完整卻拒答也最多（3／10）。dual 的負面結果在 5.8 節整理。
 
 ## 5.4　RQ3：成本、延遲與作業完成
@@ -338,7 +357,7 @@ P/E 為基準日未還原收盤價除以連續四季 EPS 合計，EPS 不大於 
 
 **dual 資料完整卻拒答較多。** 在不允許停在證據不足的案例中，dual 有 3／10 的答卷仍停在證據不足，workflow 與 single 都是 1／10（表 5-3b）。dual 有 3 個 run 被覆核擋下，這是另外兩個模式沒有的停止類別（表 5-5）；dual 停在證據不足的 run 共 11／20，成功只有 9／20（表 5-1）。
 
-**原因。** 以上差異的原因本研究沒有逐份分析；覆核擋下與判定不足的細分也沒有做。
+**依 run 結果分組的對照。** 把植入錯誤的答卷依 run 的結果分組（表 5-3d），dual 被指出的 3 處都在停在證據不足的答卷（3／8），產出報告的 4 份都沒有被指出（0／4）；workflow 與 single 產出報告的答卷各 7 份，各被指出 5 處（5／7）。這只是分組對照，不是原因；每組份數很少，本研究也沒有逐份檢查被指出的錯誤出現在草稿的哪一處，覆核擋下與判定不足的細分也沒有做。
 
 ## 5.9　前瞻觀察
 
@@ -430,7 +449,7 @@ Yao, S., Zhao, J., Yu, D., Du, N., Shafran, I., Narasimhan, K., & Cao, Y. (2023)
 | 圖 3-2 | dual 交接與預算 | C 依組長 `handoff/state-machine-v1.md` 繪製的示意圖（`report/fig/fig3-2.png`） | 有素材 |
 | 圖 3-3 | 已發布 2330 報告 PDF | A 2026-11-09 從 Render 下載轉圖（`design/w08/e-render/05-render-pdf-2330-live-v2-p1.png`） | 有素材 |
 | 表 4-1～4-3 | 案例、模式、指標 | 手冊第 06 章；D `protocol-v1.md`、`v12-runner-freeze.md`、`rubric-v1-confirmed-1116.md` | 有素材 |
-| 表 5-1～5-5、5-3a～5-3c | 正式實驗結果（Agent v2） | D `evaluation/v12-formal-metrics.md`、`evaluation/formal/metrics-v2.json`（決策 60、62）；表 5-1 的合計重跑數依組長 `evaluation/formal-v2-provider-errors.md` | 有素材（D 初稿，待 B 交叉核對與組長核准） |
+| 表 5-1～5-5、5-3a～5-3d | 正式實驗結果（Agent v2） | D `evaluation/v12-formal-metrics.md`、`evaluation/formal/metrics-v2.json`（決策 60、62）；表 5-1 的合計重跑數依組長 `evaluation/formal-v2-provider-errors.md` | 有素材（D 初稿，待 B 交叉核對與組長核准） |
 | 表 5-6、5-7 | 前瞻報酬（Agent v1、Agent v2 分表） | D `evaluation/v12-forward-returns-20261204.csv`（決策 59） | 有素材（第 3 批 20 日記 NA） |
 | 手冊固定圖 F01–F08 | 整體資料流、補查狀態圖、證據鏈、三模式設計、品質比較、成本比較、trace 對比、前瞻圖 | 組長、B、D、A（手冊第 07 章） | F01、F02 以圖 3-1、3-2 示意圖暫代，待組長提供正式圖；F05、F06、F08 **待 D 製圖**（數字已在表 5-2～5-4、5-6、5-7）；F03 待 B；F07 待 A／D |
 
@@ -449,7 +468,7 @@ Yao, S., Zhao, J., Yu, D., Du, N., Shafran, I., Narasimhan, K., & Cao, Y. (2023)
 | 第四章 | C `docs/v12-evaluation-method.md`（第 5 版，2026-12-03；第 4 版經 B 11/24 核對）及其來源代號：D `protocol-v1.md`、`rubric-v1-confirmed-1116.md`、`v12-runner-freeze.md`、`runner-smoke.md`、`insufficient-categories-v1.md`；B `evaluation/v12-forward-manifest.csv`；組長 decisions 第 22、31、41、44–50、52、54 節 |
 | 凍結後方法變更明細 | C `docs/v12-evaluation-method.md` 附錄 4-A |
 | 5.1 | 組長 `evaluation/formal-v2-provider-errors.md`、`evaluation/ops-batch-1.md`、`evaluation/ops-batch2.md`；decisions 第 41、44、45、47、48 節（只寫總數） |
-| 5.2–5.5 | 表頭依 C `docs/v12-evaluation-method.md` 4.6 節、D `protocol-v1.md` 第六節、D `insufficient-categories-v1.md`；分類與停止原因比對依組長 decisions 第 49、50 節。數字：D `evaluation/v12-formal-metrics.md`（表 5-1～5-5、5-3a～5-3c）、`evaluation/formal/metrics-v2.json`；裁決依組長 decisions 第 57、60 節、`evaluation/formal/adjudication-final.csv`；作業完成率與合理拒答率依第 62 節 |
+| 5.2–5.5 | 表頭依 C `docs/v12-evaluation-method.md` 4.6 節、D `protocol-v1.md` 第六節、D `insufficient-categories-v1.md`；分類與停止原因比對依組長 decisions 第 49、50 節。數字：D `evaluation/v12-formal-metrics.md`（表 5-1～5-5、5-3a～5-3d；5-3d 依決策 63）、`evaluation/formal/metrics-v2.json`；裁決依組長 decisions 第 57、60 節、`evaluation/formal/adjudication-final.csv`；作業完成率與合理拒答率依第 62 節 |
 | 5.8、6.1 | 同上；C 依 D 的數字撰寫，解讀待組長核准 |
 | 5.6 有效改善 | 組長 `agent/calib-v2-task-rehearsal-1114-dual.json`（CASE-19 live，job dab2a710）；decisions 第 35 節 |
 | 5.6 失敗例 | B `research/forward-batch-3-audit.md` 第五節；組長 `handoff/v12-freeze.md` 第六節、decisions 第 38 節 |
