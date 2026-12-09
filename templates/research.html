@@ -7,24 +7,20 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='research.css') }}">
 </head>
 <body>
-  <main class="shell">
-    <div class="topbar">
-      <div>
-        <h1 class="brand"><svg class="logo" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M8 23V6h11M8 14h8" fill="none" stroke="#24231f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="6" r="2.6" fill="#2563eb"/><circle cx="18.2" cy="14" r="2.6" fill="#93c5fd"/></svg>多智能體投資分析</h1>
-        <p class="subtitle">V1.2 開發版・<a href="{{ url_for('index') }}">回到既有分析頁</a></p>
+  <header class="nav">
+    <div class="nav-inner">
+      <div class="brand"><svg class="logo" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M8 23V6h11M8 14h8" fill="none" stroke="#24231f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="6" r="2.6" fill="#2563eb"/><circle cx="18.2" cy="14" r="2.6" fill="#93c5fd"/></svg><h1 class="brand-name">多智能體投資分析</h1></div>
+      <div class="nav-right">
+        <div class="status" id="pageStatus" role="status" aria-live="polite">系統待命</div>
       </div>
-      <div class="status" id="pageStatus" role="status" aria-live="polite">系統待命</div>
     </div>
+  </header>
 
-    <div class="banner" role="note">
-      <strong>MOCK／FIXTURE／REPLAY</strong>
-      <span>MOCK job 與 FIXTURE 報告是介面測試資料；REPLAY 是組長保存的真實執行紀錄回放，不是現場運算。本頁不會呼叫 Gemini、不會執行同步分析、不會寫入正式資料庫，也不能發布。數字待 D 覆核，不能當研究結論。</span>
-    </div>
-
+  <main class="shell" id="top">
     <div class="layout">
       <div class="col">
         <section class="panel o1" aria-labelledby="entryTitle">
-          <h2 id="entryTitle">研究入口 <small>三檔研究標的</small></h2>
+          <h2 id="entryTitle"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>研究入口</h2>
           <div class="body">
             <form id="entryForm" novalidate>
               <div class="row">
@@ -62,91 +58,70 @@
                 <button type="submit" id="submitJob" {% if not mock_enabled %}disabled{% endif %}>送出研究{% if mock_enabled %}（MOCK）{% endif %}</button>
                 <button type="button" class="ghost" id="favToggle" aria-pressed="false">☆ 加入收藏</button>
               </div>
-              <p class="hint" id="entryHint">
-                {% if mock_enabled %}送出後會建立一個 MOCK job；重複點擊同一組條件只會回到同一個 job。{% else %}研究入口未啟用：正式授權方式由組長決定，目前只開放 MOCK 測試環境。{% endif %}
-                2379、3034 只作 2454 比較參照，不能建立研究 job。
-              </p>
+              <p class="hint" id="entryHint">{% if mock_enabled %}送出後會建立一個 MOCK job；同一組條件只會回到同一個 job。{% else %}研究入口未啟用（只在測試環境開放）。{% endif %}</p>
             </form>
           <div class="replay-box">
-            <label class="lbl" for="replaySelect">REPLAY：組長保存的真實執行紀錄（Gemini 自己選工具）</label>
+            <label class="lbl" for="replaySelect">REPLAY 回放</label>
             <div class="replay-row">
               <select id="replaySelect"><option value="">載入紀錄中…</option></select>
               <button type="button" class="ghost" id="replayOpen">開啟回放</button>
             </div>
-            <p class="hint">回放只讀取已保存的紀錄，不呼叫模型；畫面會標示 REPLAY 與紀錄日期。</p>
           </div>
           </div>
         </section>
 
-        <section class="panel o2" aria-labelledby="statusTitle">
-          <h2 id="statusTitle">研究狀態 <small id="statusSource">資料來源：job 資料庫</small></h2>
+        <section class="panel o2" id="statusSection" aria-labelledby="statusTitle">
+          <h2 id="statusTitle"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>研究狀態</h2>
           <div class="body" id="jobPanel">
-            <div class="empty">尚未選擇 job。送出研究，或開啟含 <span class="mono">?job=</span> 的連結。</div>
+            <div class="empty">尚未選擇研究</div>
           </div>
         </section>
 
         <section class="panel o7" id="dashboard" aria-labelledby="dashTitle">
-          <h2 id="dashTitle">收藏與已發布研究 <small>純讀・0 次 LLM</small></h2>
+          <h2 id="dashTitle"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>收藏與已發布研究</h2>
           <div class="body">
-            <span class="lbl">我的收藏（只存在這個瀏覽器，最多 5 檔）</span>
-            <div class="favs" id="favList"></div>
+            <label class="lbl" for="reportSelect">已發布研究</label>
+            <select id="reportSelect" class="report-pick"><option value="">載入中…</option></select>
+            <div id="reportList" class="report-pick-note"></div>
             <div class="toolbar">
+              <label><input type="checkbox" id="onlyFav"> 只看收藏</label>
+              <div class="favs" id="favList"></div>
               <select id="favAdd" aria-label="加入收藏">
-                <option value="">＋ 加入收藏…</option>
+                <option value="">＋ 收藏…</option>
                 <option value="2330">2330 台積電</option>
                 <option value="2317">2317 鴻海</option>
                 <option value="2454">2454 聯發科</option>
                 <option value="2379">2379 瑞昱（比較參照）</option>
                 <option value="3034">3034 聯詠（比較參照）</option>
               </select>
-              <label><input type="checkbox" id="onlyFav"> 只看收藏</label>
-              <select id="sortOrder" aria-label="排序">
-                <option value="desc">發布時間 新→舊</option>
-                <option value="asc">發布時間 舊→新</option>
-              </select>
             </div>
-            <div class="reports" id="reportList"><div class="empty">載入已發布研究中…</div></div>
-            <p class="footnote">「資料品質風險」只代表既定資料檢查的結果；「低」不代表股價風險低。時間一律為 Asia/Taipei。</p>
           </div>
         </section>
       </div>
 
       <div class="col">
-        <section class="panel o3" aria-labelledby="traceTitle">
-          <h2 id="traceTitle">Agent 動作軌跡 <small>不顯示隱藏思考鏈</small></h2>
-          <div class="body" id="tracePanel">
-            <div class="empty">選擇 job 後，這裡會列出每一步的角色、工具、時間與來源 ID。</div>
+        <section class="panel o3" id="traceSection" aria-labelledby="traceTitle">
+          <h2 id="traceTitle"><button type="button" class="fold" aria-expanded="false" aria-controls="tracePanel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 6h6a4 4 0 0 1 0 8h-4a4 4 0 0 0 0 8"/></svg><span>Agent 動作軌跡</span><span class="fold-count" data-count-for="tracePanel" hidden></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
+          <div class="body" id="tracePanel" hidden>
+            <div class="empty">尚無動作紀錄</div>
           </div>
         </section>
 
         <section class="panel o4" id="reviewSection" aria-labelledby="reviewTitle">
-          <h2 id="reviewTitle">覆核與修正 <small>Reviewer 退件項目・草稿版本</small></h2>
-          <div class="body" id="reviewPanel"></div>
+          <h2 id="reviewTitle"><button type="button" class="fold" aria-expanded="false" aria-controls="reviewPanel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg><span>覆核與修正</span><span class="fold-count" data-count-for="reviewPanel" hidden></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
+          <div class="body" id="reviewPanel" hidden></div>
         </section>
 
         <section class="panel o5" id="reportSection" aria-labelledby="reportTitle">
-          <h2 id="reportTitle">研究報告詳情 <small>只顯示已發布版本</small></h2>
+          <h2 id="reportTitle"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>研究報告詳情</h2>
           <div class="body" id="reportPanel">
-            <div class="empty">從「收藏與已發布研究」點「開啟報告」。主張會標示事實／推論／未知，點來源 ID 可看精確來源版本。</div>
+            <div class="empty">尚未開啟報告</div>
           </div>
         </section>
 
       </div>
     </div>
 
-    <section class="panel o6 wide" id="comparisonSection" aria-labelledby="cmpTitle">
-      <h2 id="cmpTitle">2454 季度同業比較 <small>純讀・0 次 LLM</small></h2>
-      <div class="body" id="comparisonPanel">
-        <div class="empty">載入比較資料中…</div>
-      </div>
-    </section>
-
-    <section class="panel o7 wide" id="epsSection" aria-labelledby="epsTitle">
-      <h2 id="epsTitle">當季 EPS 推估 <small>實驗後新增・未納入正式評估・0 次 LLM</small></h2>
-      <div class="body" id="epsPanel">
-        <div class="empty">載入 EPS 推估中…</div>
-      </div>
-    </section>
   </main>
 
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>

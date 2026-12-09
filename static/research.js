@@ -44,12 +44,18 @@
   const FIXTURE_NOTE = "測試資料（FIXTURE）：用來測介面，不是 Agent 的研究結果，也沒有 PDF。";
   function labelBadge(r) {
     if (r.synthetic_fixture) return badge("FIXTURE", "b-fixture");
-    return r.run_label === "MOCK" ? badge("MOCK 測試報告", "b-fixture") : badge("LIVE", "b-run");
+    return r.run_label === "MOCK" ? badge("MOCK 測試報告", "b-fixture") : badge("LIVE", "b-live");
   }
   function pdfLinks(r) {
     if (!r.pdf_url) return "";
     return `<a class="btn-link" href="${esc(r.pdf_url)}" target="_blank" rel="noopener">預覽 PDF</a>
       <a class="btn-link" href="${esc(r.download_url)}" download>下載 PDF</a>`;
+  }
+  // W13-A: EPS nowcast of this report version, as Excel (after the experiment, not scored)
+  function epsExcelLink(r) {
+    if (r.synthetic_fixture || !r.report_version_id || r.run_label === "MOCK") return "";
+    return `<dt>EPS 推估</dt><dd><a class="btn-link" href="/api/ui/reports/${encodeURIComponent(r.report_version_id)}/eps.xlsx" download>下載 EPS 推估（Excel）</a>
+      <div class="hint" style="margin:4px 0 0">只含第 ${esc(r.version_no)} 版；實驗後新增，不在報告與 PDF 內。</div></dd>`;
   }
   // JSON responses come back with sorted keys ("10.0%" before "8.0%"); order WACC / g numerically.
   function numKeys(o) { return Object.keys(o).sort((a, b) => parseFloat(a) - parseFloat(b)); }
@@ -135,7 +141,7 @@
     $("#favList").innerHTML = list.length
       ? list.map(code => `<span class="fav">★ ${esc(code)}${CFG.comparisonOnly.includes(code) ? "（比較）" : ""}
           <button type="button" data-unfav="${esc(code)}" aria-label="移除收藏 ${esc(code)}">×</button></span>`).join("")
-      : `<span class="hint" style="margin:0">尚無收藏。收藏只影響清單篩選，不會啟動研究。</span>`;
+      : "";
     const selected = currentTicker();
     const on = list.includes(selected);
     const btn = $("#favToggle");
@@ -164,9 +170,19 @@
     renderReports();
   }
 
+  // W13-A (RC2): the published list is a dropdown grouped by ticker; choosing a version opens it in 研究報告詳情.
+  function reportOption(r, favs) {
+    const latest = r.versions_published > 1 && r.version_no === r.versions_published ? "（最新）" : "";
+    const label = r.synthetic_fixture ? "測試資料" : r.run_label === "MOCK" ? "MOCK" : "LIVE";
+    const parts = [`${favs.includes(r.ticker) ? "★ " : ""}${r.ticker} ${r.company}`, r.version_no ? `第 ${r.version_no} 版${latest}` : "", label,
+      `財報期 ${r.financial_period || "NA"}`].filter(Boolean);
+    return `<option value="${esc(r.report_version_id)}">${esc(parts.join("｜"))}</option>`;
+  }
   function renderReports() {
     const box = $("#reportList");
+    const sel = $("#reportSelect");
     if (publishedError) {
+      sel.innerHTML = `<option value="">清單讀取失敗</option>`;
       box.innerHTML = `<div class="empty error-box">已發布清單讀取失敗：${esc(publishedError.message)}${publishedRetry ? `；${Math.round(publishedRetry / 1000)} 秒後自動重試` : ""}
         <div class="actions" style="justify-content:center;margin-top:8px"><button type="button" class="ghost" data-retry="published">立即重試</button></div></div>`;
       return;
@@ -174,45 +190,20 @@
     if (!published) return;
     // The fixture rows still render when the report store is down; say that the real reports are missing for now,
     // so the list never reads as if they were withdrawn (W12-A, Render 12/02).
-    const storeNote = published.store_error ? `<div class="empty error-box" style="margin-bottom:10px">已發布的 LIVE 報告暫時讀不到：報告版本庫連線失敗，報告沒有被撤下。下面只剩測試資料（FIXTURE）。
+    const storeNote = published.store_error ? `<div class="empty error-box">已發布的 LIVE 報告暫時讀不到：報告版本庫連線失敗，報告沒有被撤下。清單只剩測試資料（FIXTURE）。
         <div class="hint" style="margin:6px 0 0">${esc(published.store_error)}</div>
         <div class="actions" style="justify-content:center;margin-top:8px"><button type="button" class="ghost" data-retry="published">重新讀取</button></div></div>` : "";
     const favs = Favorites.read();
     let rows = published.reports.slice();
     if ($("#onlyFav").checked) rows = rows.filter(r => favs.includes(r.ticker));
-    const dir = $("#sortOrder").value === "asc" ? 1 : -1;
-    rows.sort((a, b) => dir * (Date.parse(a.published_at || 0) - Date.parse(b.published_at || 0)));
+    rows.sort((a, b) => Date.parse(b.published_at || 0) - Date.parse(a.published_at || 0));
+    box.innerHTML = storeNote;
     if (!rows.length) {
-      box.innerHTML = storeNote + `<div class="empty">${$("#onlyFav").checked ? "收藏中的股票還沒有已發布研究。" : "目前沒有已發布研究。"}</div>`;
+      sel.innerHTML = `<option value="">${$("#onlyFav").checked ? "收藏中的股票還沒有已發布研究" : "目前沒有已發布研究"}</option>`;
       return;
     }
-    box.innerHTML = storeNote + rows.map(r => {
-      const outcome = OUTCOME_TEXT[r.research_outcome];
-      const dq = r.data_quality;
-      return `<article class="report-card" data-report="${esc(r.report_version_id)}">
-        <header>
-          <b>${esc(r.ticker)} ${esc(r.company)}</b>
-          <span class="tags">${labelBadge(r)}${badge("已發布", "b-ok")}${favs.includes(r.ticker) ? badge("★ 收藏", "b-run") : ""}</span>
-        </header>
-        <div class="meta">
-          <span>版本 <b class="mono">${esc(r.report_version_id)}</b>${r.version_no ? `（第 ${esc(r.version_no)} 版${r.versions_published > 1 ? `，最新；另有 ${r.versions_published - 1} 個舊版在報告詳情` : ""}）` : ""}</span>
-          <span>發布 <b>${fmtTime(r.published_at)}</b></span>
-          <span>資料截止 <b>${fmtTime(r.cutoff_at)}</b></span>
-          <span>財報期 <b>${esc(r.financial_period || "NA（無可用財報）")}</b></span>
-          <span>來源更新 <b>${fmtTime(r.data_updated_at)}</b></span>
-          <span>估值狀態 <b>${esc(valuationText(r.valuation))}</b></span>
-          <span>PDF <b>${esc(PDF_TEXT[r.pdf_status] || "未提供")}</b></span>
-        </div>
-        <div class="tags">
-          ${riskBadge(dq)}
-          ${outcome ? badge(outcome[0], outcome[1]) : ""}
-          ${r.snapshot_stale ? badge("快照過期", "b-warn") : ""}
-        </div>
-        ${dq && dq.level !== "low" && dq.reasons && dq.reasons.length ? `<div class="hint" style="margin:0">${esc(dq.reasons.join("；"))}</div>` : ""}
-        ${r.synthetic_fixture ? `<div class="hint fixture-note" style="margin:0">${FIXTURE_NOTE}</div>` : ""}
-        <div class="actions"><button type="button" class="ghost" data-open-report="${esc(r.report_version_id)}">開啟報告</button>${pdfLinks(r)}</div>
-      </article>`;
-    }).join("");
+    sel.innerHTML = `<option value="">選擇一份研究報告（共 ${rows.length} 份）</option>` + rows.map(r => reportOption(r, favs)).join("");
+    if (currentReportId && rows.some(r => r.report_version_id === currentReportId)) sel.value = currentReportId;
   }
 
   /* ---------------- research entry (MOCK only) ---------------- */
@@ -350,12 +341,15 @@
       <dl class="kv">
         <dt>標的</dt><dd>${esc(job.ticker)}・${esc(job.mode)}</dd>
         <dt>資料截止</dt><dd>${fmtTime(job.cutoff_at)}</dd>
-        <dt>快照</dt><dd class="mono">${esc(job.source_snapshot_id)}</dd>
-        <dt>模型</dt><dd>${esc(job.model_id || "未設定（MOCK 不呼叫模型）")}・prompt ${esc(job.prompt_version)}</dd>
         <dt>停止原因</dt><dd>${esc(job.stop_reason || "—")}</dd>
-        <dt>job_id</dt><dd class="mono">${esc(job.job_id)}</dd>
-        ${job.replay ? `<dt>紀錄來源</dt><dd class="mono">${esc(job.replay.file)}・commit ${esc(job.replay.commit)}・${fmtTime(job.replay.generated_at)}</dd><dt>案例</dt><dd>${job.replay.superseded ? `${badge(job.replay.superseded.label, "b-bad")} ` : ""}${job.replay.record_note ? `${badge(job.replay.record_note.label, "b-warn")} ` : ""}${esc(job.replay.case_id)}・${esc(job.replay.category)}・${esc(job.replay.title)}</dd>` : ""}
+        ${job.replay ? `<dt>案例</dt><dd>${job.replay.superseded ? `${badge(job.replay.superseded.label, "b-bad")} ` : ""}${job.replay.record_note ? `${badge(job.replay.record_note.label, "b-warn")} ` : ""}${esc(job.replay.case_id)}・${esc(job.replay.category)}・${esc(job.replay.title)}</dd>` : ""}
       </dl>
+      <details class="more"><summary>模型與紀錄資訊</summary><dl class="kv">
+        <dt>模型</dt><dd>${esc(job.model_id || "未設定（MOCK 不呼叫模型）")}・prompt ${esc(job.prompt_version)}</dd>
+        <dt>快照</dt><dd class="mono">${esc(job.source_snapshot_id)}</dd>
+        <dt>job_id</dt><dd class="mono">${esc(job.job_id)}</dd>
+        ${job.replay ? `<dt>紀錄來源</dt><dd class="mono">${esc(job.replay.file)}・commit ${esc(job.replay.commit)}・${fmtTime(job.replay.generated_at)}</dd>` : ""}
+      </dl></details>
       <div class="meters">
         ${meter("模型請求", job.calls_used, 8)}
         ${meter("工具呼叫", job.tool_calls_used, 10)}
@@ -376,29 +370,29 @@
 
   const TOOL_STATUS = { ok: ["ok", "b-ok"], no_data: ["no_data", "b-warn"], invalid_input: ["invalid_input", "b-bad"] };
 
+  // W13-A (RC2): each step is a row that opens to show its summary, arguments, source IDs and timing.
   function renderTrace(events) {
     if (!events || !events.length) {
       $("#tracePanel").innerHTML = `<div class="empty">job 尚未開始，還沒有動作紀錄。</div>`;
       return;
     }
-    $("#tracePanel").innerHTML = `<ol class="trace">${events.map(e => {
+    const count = role => events.filter(e => e.role === role).length;
+    const tools = events.filter(e => e.tool_name).length;
+    const head = `<div class="trace-bar"><span>共 ${events.length} 步・研究員 ${count("researcher")}・覆核 ${count("reviewer")}・工具呼叫 ${tools} 次</span>
+      <span class="trace-btns"><button type="button" class="ghost" data-trace-all="open">全部展開</button><button type="button" class="ghost" data-trace-all="close">全部收合</button></span></div>`;
+    $("#tracePanel").innerHTML = head + `<ol class="trace">${events.map(e => {
       const d = e.detail || {};
       const ts = d.tool_status ? (TOOL_STATUS[d.tool_status] || [d.tool_status, "b-neutral"]) : null;
       const refs = Array.isArray(d.evidence_refs) && d.evidence_refs.length
         ? `<div class="line2">來源 ID：${d.evidence_refs.map(r => `<button type="button" class="ref" data-evidence="${esc(r)}">${esc(r)}</button>`).join(" ")}</div>`
         : (e.tool_name ? `<div class="line2">來源 ID：無</div>` : "");
       const args = d.args_redacted ? `<div class="line2 mono">參數 ${esc(JSON.stringify(d.args_redacted))}</div>` : "";
-      const meta = [d.latency_ms != null ? `耗時 ${esc(d.latency_ms)} ms` : "", d.output_hash ? `輸出 hash ${esc(d.output_hash)}` : ""].filter(Boolean).join("・");
-      return `<li class="r-${esc(e.role || "system")}">
-        <span class="seq">#${esc(e.event_seq)}</span>
-        <div>
-          <div class="line1">${badge(ROLE_TEXT[e.role] || e.role || "系統", "b-neutral")}<b>${esc(e.event_type)}</b>${e.tool_name ? badge(e.tool_name, "b-run") : ""}${ts ? badge(ts[0], ts[1]) : ""}${d.mock ? badge("MOCK", "b-fixture") : ""}${e.created_at ? `<span class="hint" style="margin:0">${fmtTime(e.created_at, true)}</span>` : ""}</div>
-          ${d.summary ? `<div class="line2">${esc(d.summary)}</div>` : ""}
-          ${d.decision_summary ? `<div class="line2">決策摘要：${esc(d.decision_summary)}</div>` : ""}
-          ${args}${refs}
-          ${meta ? `<div class="line2">${meta}</div>` : ""}
-        </div>
-      </li>`;
+      const meta = [e.created_at ? fmtTime(e.created_at, true) : "", d.latency_ms != null ? `耗時 ${esc(d.latency_ms)} ms` : "", d.output_hash ? `輸出 hash ${esc(d.output_hash)}` : ""].filter(Boolean).join("・");
+      const more = `${d.summary ? `<div class="line2">${esc(d.summary)}</div>` : ""}${d.decision_summary ? `<div class="line2">決策摘要：${esc(d.decision_summary)}</div>` : ""}${args}${refs}${meta ? `<div class="line2">${meta}</div>` : ""}`;
+      const line1 = `<span class="seq">#${esc(e.event_seq)}</span><span class="line1">${badge(ROLE_TEXT[e.role] || e.role || "系統", "b-neutral")}<b>${esc(e.event_type)}</b>${e.tool_name ? badge(e.tool_name, "b-run") : ""}${ts ? badge(ts[0], ts[1]) : ""}${d.mock ? badge("MOCK", "b-fixture") : ""}</span>`;
+      return `<li class="r-${esc(e.role || "system")}">${more
+        ? `<details><summary>${line1}</summary><div class="trace-more">${more}</div></details>`
+        : `<div class="trace-row">${line1}</div>`}</li>`;
     }).join("")}</ol>`;
   }
 
@@ -557,9 +551,9 @@
       const job = { ...r.job, source_snapshot_id: r.job.source_snapshot_id || `${r.case.case_id}（紀錄未存快照編號）`,
                     replay: { ...r.source, ...r.case } };
       renderJob(job, r.events);
-      const pv = r.source.prompt_versions || {};
       const notice = r.case.superseded || r.case.record_note;
-      $("#jobPanel").insertAdjacentHTML("afterbegin", `<div class="conn replay">REPLAY：${esc(fmtTime(r.source.generated_at))} 的真實執行紀錄（Gemini ${esc(r.source.model_id)} 自己選每一步），不是現場運算。<b>${esc(r.source.agent_version || "未標版本")}</b>・${esc(pv.researcher || "")}／${esc(pv.reviewer || "")}・${esc(r.source.condition || "")}。${esc(r.limits_of_record)}</div>${notice ? `<div class="conn warn-line"><b>${esc(notice.label)}：</b>${esc(notice.note)}</div>` : ""}`);
+      // RC2 (12/09): the blue REPLAY paragraph is gone; the REPLAY and Agent-version badges and 模型與紀錄資訊 carry it.
+      if (notice) $("#jobPanel").insertAdjacentHTML("afterbegin", `<div class="conn warn-line"><b>${esc(notice.label)}：</b>${esc(notice.note)}</div>`);
       renderTrace(r.events);
       renderReview(r.review_view, { replay: true });
       setStatus(`回放 ${r.case.case_id}`);
@@ -579,6 +573,8 @@
 
   async function openReport(rvId) {
     currentReportId = rvId;
+    const pick = $("#reportSelect");
+    if (pick && [...pick.options].some(o => o.value === rvId)) pick.value = rvId;
     const url = new URL(location.href);
     url.searchParams.set("report", rvId);
     history.replaceState(null, "", url);
@@ -595,6 +591,10 @@
     }
   }
 
+  // RC2 (from the 11/18 demo): the detail opens on the claims; financial tables (and, for 2454, the peer
+  // comparison) and the limits / versions sit in their own tabs.
+  let reportTab = "claims";
+  const PEER_TICKER = "2454";
   function renderReport(r) {
     const outcome = OUTCOME_TEXT[r.research_outcome];
     const v = r.valuation || {};
@@ -602,28 +602,25 @@
     const counts = { fact: 0, inference: 0, unknown: 0 };
     r.claims.forEach(c => { counts[c.kind] = (counts[c.kind] || 0) + 1; });
     const list = items => items && items.length ? `<ul class="plain">${items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>` : `<p class="hint" style="margin:0">無</p>`;
+    const peerHere = r.ticker === PEER_TICKER && !(r.tables && r.tables.peer_comparison);
     $("#reportPanel").innerHTML = `
       <div class="actions">
-        <b style="font-size:16px">${esc(r.ticker)} ${esc(r.company)}</b>
+        <b style="font-size:17px">${esc(r.ticker)} ${esc(r.company)}</b>
         ${labelBadge(r)}${badge("已發布", "b-ok")}${r.is_latest === false ? badge(`舊版・第 ${r.version_no} 版`, "b-bad") : ""}${riskBadge(dq)}
         ${outcome ? badge(outcome[0], outcome[1]) : ""}${r.snapshot_stale ? badge("快照過期", "b-warn") : ""}
       </div>
       ${r.is_latest === false ? `<div class="hint warn-line">這是舊版（第 ${esc(r.version_no)} 版），已有第 ${esc(r.latest_version_no)} 版。舊版照規則保留供追溯，閱讀請以新版為準。
         <button type="button" class="ghost" data-open-report="${esc(r.latest_version_id)}">開啟第 ${esc(r.latest_version_no)} 版</button></div>` : ""}
       ${r.synthetic_fixture ? `<div class="hint warn-line fixture-note">${FIXTURE_NOTE}</div>` : ""}
-      <p class="hint">${esc(r.question)}</p>
       <dl class="kv">
-        <dt>版本</dt><dd class="mono">${esc(r.report_version_id)}${r.version_no ? `（第 ${esc(r.version_no)} 版${r.is_latest ? "，最新" : ""}）` : ""}</dd>
+        <dt>版本</dt><dd>${r.version_no ? `第 ${esc(r.version_no)} 版${r.is_latest ? "（最新）" : ""}` : "—"}</dd>
         <dt>資料截止</dt><dd>${fmtTime(r.cutoff_at)}</dd>
         <dt>財報期</dt><dd>${esc(r.financial_period || "NA（無可用財報）")}</dd>
-        <dt>來源更新</dt><dd>${fmtTime(r.data_updated_at)}${r.snapshot_stale ? "（快照過期，可能非最新）" : ""}</dd>
-        <dt>快照</dt><dd class="mono">${esc(r.source_snapshot_id)}</dd>
-        <dt>模型／prompt</dt><dd>${esc(r.model_id || (r.synthetic_fixture ? "無（FIXTURE，非 Agent 產出）" : "無（MOCK 不呼叫模型）"))}・${esc(r.prompt_version)}</dd>
-        <dt>PDF</dt><dd>${esc(PDF_TEXT[r.pdf_status] || "未提供")} ${pdfLinks(r)}</dd>
-        ${r.report_hash ? `<dt>報告 hash</dt><dd class="mono">${esc(r.report_hash.slice(0, 16))}…</dd>` : ""}
+        <dt>PDF</dt><dd>${r.pdf_url ? pdfLinks(r) : esc(PDF_TEXT[r.pdf_status] || "未提供")}</dd>
+        ${epsExcelLink(r)}
       </dl>
       ${r.run_label === "MOCK" ? `<p class="hint warn-line">MOCK 測試報告：模型決策為預錄腳本，工具結果為真實快照輸出；不是研究結論。</p>` : ""}
-      ${r.pdf_url ? `<details class="pdf-preview"><summary class="hint" style="cursor:pointer">在頁面內預覽 PDF（手機請用「預覽 PDF」或「下載 PDF」）</summary>
+      ${r.pdf_url ? `<details class="pdf-preview more"><summary>在頁面內預覽 PDF</summary>
         <iframe title="PDF 預覽" data-src="${esc(r.pdf_url)}" loading="lazy"></iframe></details>` : ""}
       <div class="status-pair">
         <div><div class="sub" style="margin-top:0">估值狀態</div>${badge(v.label || "無法判定", VAL_CLS[v.status] || "b-neutral")}
@@ -633,6 +630,11 @@
           <p class="hint">${esc((dq.reasons || []).join("；"))}</p>
           <p class="footnote">${RISK_NOTE}</p></div>
       </div>
+      <div class="rtabs" role="tablist" aria-label="報告內容">
+        ${[["claims", `主張（${r.claims.length}）`], ["data", "財務數據"], ["meta", "限制與版本"]].map(([k, t]) =>
+          `<button type="button" role="tab" class="rtab" data-rtab="${k}" aria-selected="${reportTab === k}">${t}</button>`).join("")}
+      </div>
+      <div class="rpane" data-rpane="claims"${reportTab === "claims" ? "" : " hidden"}>
       <div class="sub">主張（事實 ${counts.fact}・推論 ${counts.inference}・未知 ${counts.unknown}）</div>
       <div class="claims">${r.claims.map(c => {
         const k = KIND[c.kind] || [c.kind, "b-neutral"];
@@ -645,17 +647,37 @@
       }).join("")}</div>
       ${r.sections ? sectionsHtml(r.sections, list) : `<div class="sub">反向證據</div>${list(r.counter_evidence)}
       <div class="sub">下一個確認訊號</div>${list(r.next_signals)}`}
-      ${r.tables ? reportTables(r) : ""}
+      </div>
+      <div class="rpane" data-rpane="data"${reportTab === "data" ? "" : " hidden"}>
+      ${r.tables ? reportTables(r) : (peerHere ? "" : `<div class="empty">這份報告沒有財務數據表</div>`)}
       ${r.tables && r.tables.sources ? sourcesHtml(r.tables.sources, r.report_version_id) : ""}
+      ${peerHere ? `<div class="sub">${PEER_TICKER} 季度同業比較</div><div class="cmp-wrap" id="comparisonPanel"><div class="empty">載入比較資料中…</div></div>` : ""}
+      </div>
+      <div class="rpane" data-rpane="meta"${reportTab === "meta" ? "" : " hidden"}>
       <div class="sub">方法與資料限制</div>${list(r.limitations)}
+      <div class="sub">版本與來源</div>
+      <dl class="kv">
+        <dt>版本 ID</dt><dd class="mono">${esc(r.report_version_id)}</dd>
+        <dt>來源更新</dt><dd>${fmtTime(r.data_updated_at)}${r.snapshot_stale ? "（快照過期，可能非最新）" : ""}</dd>
+        <dt>快照</dt><dd class="mono">${esc(r.source_snapshot_id)}</dd>
+        <dt>模型／prompt</dt><dd>${esc(r.model_id || (r.synthetic_fixture ? "無（FIXTURE，非 Agent 產出）" : "無（MOCK 不呼叫模型）"))}・${esc(r.prompt_version)}</dd>
+        ${r.report_hash ? `<dt>報告 hash</dt><dd class="mono">${esc(r.report_hash.slice(0, 16))}…</dd>` : ""}
+      </dl>
       ${r.history && r.history.length ? `<div class="sub">歷史版本（只列已發布）</div><ul class="plain">${r.history.map(h =>
         `<li><b>第 ${esc(h.version_no)} 版</b>・${fmtTime(h.published_at)}・<span class="mono">${esc(h.report_hash.slice(0, 12))}…</span>
           ${h.report_version_id === r.latest_version_id ? badge("最新", "b-ok") : badge("舊版", "b-neutral")}${h.report_version_id === r.report_version_id ? badge("正在看", "b-run") : `<button type="button" class="ghost" data-open-report="${esc(h.report_version_id)}">開啟</button>`}
           <a class="btn-link" href="${esc(h.download_url)}" download>下載</a></li>`).join("")}</ul>` : ""}
-      ${r.disclaimer ? `<p class="footnote"><b>${esc(r.disclaimer)}</b></p>` : ""}
-      <p class="footnote">「無來源」的主張不能當作事實；刪除線的來源 ID 表示快照中找不到該片段。${r.tables ? "網頁與 PDF 由同一份核准 JSON 產生。" : ""}</p>`;
+      ${r.disclaimer ? `<p class="hint"><b>${esc(r.disclaimer)}</b></p>` : ""}
+      <p class="footnote">「無來源」的主張不能當作事實；刪除線的來源 ID 表示快照中找不到該片段。${r.tables ? "網頁與 PDF 由同一份核准 JSON 產生。" : ""}</p>
+      </div>`;
+    $("#reportPanel").querySelectorAll(".rtab").forEach(t => t.addEventListener("click", () => {
+      reportTab = t.dataset.rtab;
+      $("#reportPanel").querySelectorAll(".rtab").forEach(x => x.setAttribute("aria-selected", String(x === t)));
+      $("#reportPanel").querySelectorAll(".rpane").forEach(pane => { pane.hidden = pane.dataset.rpane !== reportTab; });
+    }));
     const det = $("#reportPanel .pdf-preview");
     if (det) det.addEventListener("toggle", () => { const f = det.querySelector("iframe"); if (det.open && !f.src) f.src = f.dataset.src; });
+    if ($("#comparisonPanel")) loadComparison();
   }
 
   const EPS_SRC = { mops_direct: "MOPS", finmind_quarterly: "FinMind", unverified: "未驗證" };
@@ -718,9 +740,11 @@
   }
 
   async function loadComparison(attempt = 0) {
-    const panel = $("#comparisonPanel");
+    if (!$("#comparisonPanel")) return;
     try {
       const d = await getJson("/api/ui/comparison/2454");
+      const panel = $("#comparisonPanel");
+      if (!panel) return;
       const ps = d.peer_stats;
       panel.innerHTML = `
         <div class="cmp-head">
@@ -728,7 +752,7 @@
           <span>報價基準日 ${esc(d.price_as_of)}</span>・<span>資料截止 ${fmtTime(d.cutoff_at)}</span>・<span class="mono">${esc(d.method_version)}</span>
           ${d.periods_consistent ? "" : badge("財報期不一致", "b-warn")}
         </div>
-        <table class="cmp-table">
+        <div class="cmp-scroll"><table class="cmp-table">
           <thead><tr><th>公司（角色）</th><th>財報期／收盤</th>${METRICS.map(m => `<th>${m[1]}</th>`).join("")}<th>估值狀態／資料品質</th><th>來源</th></tr></thead>
           <tbody>${d.rows.map(r => {
             const role = ROLE[r.role] || [r.role, "b-neutral"];
@@ -740,55 +764,18 @@
               <td><span class="lbl-m">來源</span><span>${refButtons(r.evidence) || "無"}</span></td>
             </tr>`;
           }).join("")}</tbody>
-        </table>
+        </table></div>
         <p class="hint">同業平均　${statLine("P/E", ps.pe_ttm, v => v.toFixed(2) + " 倍", ps.snapshot_values.pe_ttm)}　${statLine("P/B", ps.pb, v => v.toFixed(2) + " 倍", ps.snapshot_values.pb)}　${statLine("單季營收 YoY", ps.revenue_yoy_quarter, pct, ps.snapshot_values.revenue_yoy_quarter)}<br>${esc(ps.basis)}；排除：${esc(ps.excluded.join("、"))}${ps.period_note ? `；<b>${esc(ps.period_note)}</b>，各列財報期見上表` : ""}</p>
         ${sensitivity(d)}
         <p class="footnote">${esc(d.data_status)}。DCF 假設：WACC ${pct(d.dcf_assumptions.wacc)}、g ${pct(d.dcf_assumptions.terminal_growth)}、${esc(d.dcf_assumptions.fcf_basis)}（${esc(d.dcf_assumptions.source)}）。${esc(d.valuation_footnote)}</p>
         ${d.checks.length ? `<details><summary class="hint" style="cursor:pointer">待 B、D 處理的 ${d.checks.length} 項資料問題</summary><ul class="checks">${d.checks.map(c => `<li>${esc(c.ticker)}・${esc(c.metric)}：${esc(c.issue)}</li>`).join("")}</ul></details>` : ""}
         <p class="footnote">主值只顯示工具可由快照重現的數字；缺值一律 NA＋原因，不以 0 補。P/E、P/B 不使用營收或獲利比代替。</p>`;
     } catch (err) {
+      const panel = $("#comparisonPanel");
+      if (!panel) return;
       const wait = transient(err) && attempt < 4 ? retryLater(loadComparison, attempt) : null;
       panel.innerHTML = `<div class="empty error-box">比較資料讀取失敗：${esc(err.message)}${wait ? `；${Math.round(wait / 1000)} 秒後自動重試` : ""}
         <div class="actions" style="justify-content:center;margin-top:8px"><button type="button" class="ghost" data-retry="comparison">立即重試</button></div></div>`;
-    }
-  }
-
-  /* ---------------- W13-A: quarter EPS nowcast (after the experiment, not scored) ---------------- */
-  const EPS_STATUS = { estimated: ["已推估", "b-run"], already_reported: ["季報已公布・不需推估", "b-neutral"],
-    insufficient: ["資料不足・不推估", "b-warn"], no_snapshot: ["無對應快照", "b-neutral"] };
-
-  function epsCard(it) {
-    const st = EPS_STATUS[it.status] || [it.status, "b-neutral"];
-    const head = `<header><b>${esc(it.ticker)} ${esc(it.company || "")}</b>${badge(st[0], st[1])}</header>
-      <div class="hint" style="margin:0">依 ${esc(it.ticker)} 報告第 ${esc(it.report_version_no)} 版的資料截止 ${fmtTime(it.cutoff_at)}${it.target_period ? `・推估對象 ${esc(it.target_period)}` : ""}</div>`;
-    if (it.status === "already_reported") {
-      const r = it.reported;
-      return `<div class="eps-card">${head}<p class="hint" style="margin:0">${esc(it.message)}季報於 ${fmtTime(r.available_at)} 公布（<span class="mono">${esc(r.evidence_id)}</span>）${r.eps !== null ? `，公布的 EPS ${num(r.eps)} 元（<span class="mono">${esc(r.eps_evidence_id)}</span>）` : ""}。</p></div>`;
-    }
-    if (it.status !== "estimated") return `<div class="eps-card">${head}<p class="hint" style="margin:0">${esc(it.message)}</p></div>`;
-    const e = it.estimate;
-    return `<div class="eps-card">${head}
-      <div class="eps-range"><div><span>低</span><b>${num(e.low)}</b></div><div class="eps-base"><span>中</span><b>${num(e.base)}</b></div><div><span>高</span><b>${num(e.high)}</b></div></div>
-      <p class="hint" style="margin:0">${esc(it.formula)}；季營收 ${num(it.revenue)} 億元。單位：元／股。</p>
-      <details><summary class="hint" style="cursor:pointer">輸入與來源</summary>
-        <div class="sens-wrap"><table class="cmp-table sens-table data-table"><thead><tr><th>月份</th><th>營收（億元）</th><th>來源</th><th>可得時間</th></tr></thead>
-        <tbody>${it.revenue_inputs.map(x => `<tr><td>${esc(x.month)}</td><td>${num(x.value)}</td><td class="mono">${esc(x.evidence_id)}</td><td>${fmtTime(x.available_at)}</td></tr>`).join("")}</tbody></table></div>
-        <div class="sens-wrap"><table class="cmp-table sens-table data-table"><thead><tr><th>財報期</th><th>營收（億元）</th><th>EPS（來源）</th><th>每千億營收 EPS</th><th>可得時間</th></tr></thead>
-        <tbody>${it.ratio_quarters.map(q => `<tr><td>${esc(q.period)}</td><td>${num(q.revenue)}</td><td>${num(q.eps)}（${esc(q.eps_source === "mops_direct" ? "MOPS" : q.eps_source === "finmind_quarterly" ? "FinMind" : q.eps_source || "NA")}）</td><td>${num(q.eps_per_1000e8, 4)}</td><td>${fmtTime(q.available_at)}</td></tr>`).join("")}</tbody></table></div>
-      </details></div>`;
-  }
-
-  async function loadEps(attempt = 0) {
-    const panel = $("#epsPanel");
-    if (!panel) return;
-    try {
-      const d = await getJson("/api/ui/eps-nowcast");
-      panel.innerHTML = `<div class="reports">${d.items.length ? d.items.map(epsCard).join("") : `<div class="empty">目前沒有已發布的 LIVE 報告可以推估。</div>`}</div>
-        <ul class="checks">${d.caveats.map(c => `<li>${esc(c)}</li>`).join("")}</ul>`;
-    } catch (err) {
-      const wait = transient(err) && attempt < 4 ? retryLater(loadEps, attempt) : null;
-      panel.innerHTML = `<div class="empty error-box">EPS 推估讀取失敗：${esc(err.message)}${wait ? `；${Math.round(wait / 1000)} 秒後自動重試` : ""}
-        <div class="actions" style="justify-content:center;margin-top:8px"><button type="button" class="ghost" data-retry="eps">立即重試</button></div></div>`;
     }
   }
 
@@ -915,17 +902,57 @@
   $("#favAdd").addEventListener("change", e => { if (e.target.value) Favorites.add(e.target.value); e.target.value = ""; renderFavorites(); });
   $("#favList").addEventListener("click", e => { const c = e.target.dataset.unfav; if (c) { Favorites.remove(c); renderFavorites(); } });
   $("#onlyFav").addEventListener("change", renderReports);
-  $("#sortOrder").addEventListener("change", renderReports);
+  $("#reportSelect").addEventListener("change", e => { if (e.target.value) openReport(e.target.value); });
+  document.addEventListener("click", e => {
+    const all = e.target.closest("[data-trace-all]");
+    if (all) document.querySelectorAll("#tracePanel .trace details").forEach(d => { d.open = all.dataset.traceAll === "open"; });
+  });
+  // W13-A (RC2): footnotes fold under one 「附註」 line per block so the panels read with less small print.
+  function foldNotes(root) {
+    root.querySelectorAll(".footnote:not(.folded)").forEach(n => {
+      if (n.closest("details.note")) { n.classList.add("folded"); return; }
+      const run = [n];
+      let x = n.nextElementSibling;
+      while (x && x.classList.contains("footnote")) { run.push(x); x = x.nextElementSibling; }
+      const det = document.createElement("details");
+      det.className = "note";
+      det.innerHTML = "<summary>附註</summary>";
+      n.before(det);
+      run.forEach(f => { f.classList.add("folded"); det.appendChild(f); });
+    });
+  }
+  new MutationObserver(() => foldNotes(document.body)).observe(document.body, { childList: true, subtree: true });
+  // RC2 (from the 11/18 demo): 「Agent 動作軌跡」 and 「覆核與修正」 start closed; the header says how much is inside.
+  document.querySelectorAll("button.fold").forEach(btn => {
+    const panel = document.getElementById(btn.getAttribute("aria-controls"));
+    btn.addEventListener("click", () => {
+      const open = btn.getAttribute("aria-expanded") !== "true";
+      btn.setAttribute("aria-expanded", String(open));
+      panel.hidden = !open;
+    });
+  });
+  const FOLD_COUNT = {
+    tracePanel: p => { const n = p.querySelectorAll(".trace > li").length; return n ? `${n} 步` : ""; },
+    reviewPanel: p => { const n = p.querySelectorAll(".round").length; return n ? `${n} 輪覆核` : ""; },
+  };
+  Object.entries(FOLD_COUNT).forEach(([id, count]) => {
+    const panel = document.getElementById(id);
+    const tag = document.querySelector(`[data-count-for="${id}"]`);
+    if (!panel || !tag) return;
+    const update = () => { const text = count(panel); if (tag.textContent !== text) tag.textContent = text; tag.hidden = !text; };
+    new MutationObserver(update).observe(panel, { childList: true });
+    update();
+  });
 
   document.addEventListener("click", e => {
     const retry = e.target.closest("[data-retry]");
-    if (retry) { const k = retry.dataset.retry; if (k === "published") loadPublished(); else if (k === "eps") loadEps(); else loadComparison(); return; }
+    if (retry) { if (retry.dataset.retry === "published") loadPublished(); else loadComparison(); return; }
   });
   document.addEventListener("click", e => {
     const ref = e.target.closest("[data-evidence]");
     if (ref) { openEvidence(ref.dataset.evidence, ref.dataset.report || currentReportId, ref); return; }
     const rep = e.target.closest("[data-open-report]");
-    if (rep) openReport(rep.dataset.openReport);
+    if (rep) { if (rep.dataset.tab) reportTab = rep.dataset.tab; openReport(rep.dataset.openReport); }
   });
   $("#drawerClose").addEventListener("click", closeDrawer);
   $("#drawerBackdrop").addEventListener("click", closeDrawer);
@@ -942,8 +969,6 @@
   renderFavorites();
   renderReview(null);
   loadPublished();
-  loadComparison();
-  loadEps();
   loadReplayList();
   const replayParam = new URL(location.href).searchParams.get("replay");
   if (replayParam) openReplay(replayParam);

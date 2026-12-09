@@ -11,7 +11,8 @@ CSS = (ROOT / "static" / "research.css").read_text(encoding="utf-8")
 
 def test_fixture_rows_say_in_words_that_they_are_test_data():
     assert "不是 Agent 的研究結果" in JS
-    assert JS.count("${FIXTURE_NOTE}") == 2  # dashboard card and report detail
+    assert JS.count("${FIXTURE_NOTE}") == 1  # report detail
+    assert 'r.synthetic_fixture ? "測試資料"' in JS  # the published-reports dropdown (RC2) says it in words too
 
 
 def test_long_unbroken_text_wraps_in_report_lists_and_drawer():

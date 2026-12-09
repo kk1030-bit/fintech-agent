@@ -10,7 +10,7 @@ POST /api/ui/mock/jobs/<id>/cancel  cancel a running MOCK job
 GET  /api/ui/reports/<rv_id>       published report detail (claims + sources), 0 LLM
 GET  /api/ui/evidence/<ev_id>      exact evidence version for the source drawer, 0 LLM
 GET  /api/ui/comparison/2454       peer-comparison panel (tool-reproduced values), 0 LLM
-GET  /api/ui/eps-nowcast            W13-A quarter EPS nowcast (after the experiment, not scored), 0 LLM
+GET  /api/ui/reports/<rv>/eps.xlsx  W13-A quarter EPS nowcast of this report version, as Excel (0 LLM)
 GET  /api/ui/replays               recorded live runs (REPLAY), 0 LLM
 GET  /api/ui/replays/<id>          one recorded run with trace and review rounds
 POST /api/ui/jobs/<id>/report      (lead only) freeze a MOCK job into an immutable draft report version
@@ -34,6 +34,7 @@ import hashlib
 import json
 import os
 import threading
+from datetime import datetime, timezone
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any
@@ -48,7 +49,7 @@ from agents.publication import PublicationError
 from agents.snapshot import SnapshotToolbox
 
 from .comparison import build_comparison, company_row, referenced_evidence_ids
-from .eps_nowcast import build as build_eps_nowcast
+from .eps_excel import build_workbook as build_eps_workbook
 from .report_data import snapshot_context
 from .mock_jobs import SCENARIOS, MockJobs
 from .replays import get_replay, list_replays
@@ -339,6 +340,25 @@ def download_report(rv_id: str):
     return _pdf_response(rv_id, "attachment")
 
 
+@bp.get("/api/ui/reports/<rv_id>/eps.xlsx")
+def eps_excel(rv_id: str):
+    """W13-A: the quarter EPS nowcast of this report version (its own data cutoff), as an Excel download.
+    Added after the formal experiment (not scored); the report and its PDF are unchanged. 0 LLM."""
+    if "fixture" in rv_id:  # FIXTURE rows are interface test data, not Agent reports
+        return jsonify({"ok": False, "error": "not_found"}), 404
+    v = _real_version(rv_id)
+    if v is None:
+        return jsonify({"ok": False, "error": "not_found"}), 404
+    ticker = v["report"]["ticker"]
+    try:
+        data = build_eps_workbook(ticker, [v], datetime.now(timezone.utc))
+    except (OSError, ValueError, KeyError) as exc:
+        return jsonify({"ok": False, "error": "eps_unavailable", "message": str(exc)[:200]}), 503
+    name = f"{ticker}-v{v['version_no']}-{rv_id}-eps.xlsx"
+    return Response(data, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
+
+
 @bp.get("/api/ui/reports/<rv_id>.pdf")
 def preview_report_pdf(rv_id: str):
     """Inline preview for the page (same bytes as /reports/<rv>.pdf, served from the published-list cache)."""
@@ -488,19 +508,6 @@ def evidence_detail(ev_id: str):
             "synthetic_fixture": real is None,
         },
     })
-
-
-@bp.get("/api/ui/eps-nowcast")
-def eps_nowcast_panel():
-    """W13-A: quarter EPS nowcast from monthly revenue, at each ticker's latest published report cutoff.
-    Added after the formal experiment; read-only on the frozen forward snapshots, 0 LLM, not in any report or PDF."""
-    published, store_error = _real_published()
-    if store_error:
-        raise StoreUnavailable(store_error)
-    try:
-        return jsonify(build_eps_nowcast(published))
-    except (OSError, ValueError, KeyError) as exc:
-        return jsonify({"ok": False, "error": "eps_nowcast_unavailable", "message": str(exc)[:200]}), 503
 
 
 @bp.get("/api/ui/comparison/2454")

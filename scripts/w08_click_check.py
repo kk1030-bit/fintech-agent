@@ -49,7 +49,7 @@ def main() -> None:
             page.on("request", lambda r: reqs.append({"method": r.method, "url": r.url.replace(a.base, "")}))
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"{a.base}/research", wait_until="networkidle")
-            page.wait_for_selector(".report-card .btn-link")
+            page.wait_for_function("[...document.querySelectorAll('#reportSelect option')].some(o => o.value)")
             load_reqs = list(reqs)
             reqs.clear()
             for _ in range(5):  # step 1: switch tickers quickly
@@ -59,10 +59,10 @@ def main() -> None:
             page.wait_for_timeout(800)
             ticker_reqs = list(reqs)
             reqs.clear()
-            real = page.eval_on_selector_all(".report-card", "els => els.map(e => e.dataset.report).filter(r => !r.includes('fixture'))")
+            real = page.eval_on_selector_all("#reportSelect option", "os => os.map(o => o.value).filter(v => v && !v.includes('fixture'))")
             for _ in range(5):  # step 2: open each published report 5 times in a row
                 for rv in real:
-                    page.click(f'.report-card[data-report="{rv}"] [data-open-report]')
+                    page.select_option("#reportSelect", rv)
                     page.wait_for_timeout(120)
             page.wait_for_timeout(1500)
             page.wait_for_selector("#reportPanel .claim")
@@ -120,15 +120,22 @@ def main() -> None:
         page.screenshot(path=str(shots / "W08-slow-server-1440.png"))
         for route in held:
             route.continue_()
-        page.wait_for_selector(".report-card", timeout=30000)
+        page.wait_for_function("[...document.querySelectorAll('#reportSelect option')].some(o => o.value)", timeout=30000)
         page.wait_for_timeout(300)
         after_slow = page.inner_text("#pageStatus")
         page.unroute("**/api/ui/published")
         page.route("**/api/ui/comparison/2454", flaky)
         page.reload(wait_until="domcontentloaded")
+        # RC2: the 2454 peer comparison sits in the 2454 report's 財務數據 tab
+        page.wait_for_function("[...document.querySelectorAll('#reportSelect option')].some(o => o.value)", timeout=30000)
+        rv2454 = page.eval_on_selector_all("#reportSelect option", "os => os.map(o => o.value).filter(v => v.includes('2454') || false)")
+        rv2454 = rv2454 or page.eval_on_selector_all("#reportSelect option", "os => os.filter(o => o.textContent.includes('2454')).map(o => o.value)")
+        page.select_option("#reportSelect", rv2454[0])
+        page.wait_for_selector('.rtab[data-rtab="data"]')
+        page.click('.rtab[data-rtab="data"]')
         page.wait_for_selector("#comparisonPanel .error-box", timeout=15000)
         fail_text = page.inner_text("#comparisonPanel")
-        page.locator("#comparisonSection").screenshot(path=str(shots / "W08-retry-after-503-1440.png"))
+        page.locator("#comparisonPanel").screenshot(path=str(shots / "W08-retry-after-503-1440.png"))
         page.click('[data-retry="comparison"]')
         page.wait_for_selector("#comparisonPanel .cmp-table", timeout=15000)
         result["slow_server"] = {"status_after_6s": slow_status, "status_after_load": after_slow,

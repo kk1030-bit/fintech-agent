@@ -20,7 +20,7 @@ from __future__ import annotations
 import csv
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from statistics import mean
 from typing import Any
@@ -36,6 +36,7 @@ CAVEATS = [
     "推估只假設獲利率（每 1 億營收的 EPS）落在近四季的範圍內；業外收支或一次性損益會讓實際值偏離，"
     "低／中／高是情境範圍，不是信賴區間。",
     "這不是估值，也不是投資建議；沒有放進已發布報告或 PDF，也沒有納入正式實驗與評分。",
+    "季報在資料截止前已公布的，改列「回溯推估」：同一套公式，只用該季財報公布前一秒已公布的資料；不和公布的 EPS 比較誤差。",
 ]
 
 _UNITS = {"兆": 10**12, "億": 10**8, "萬": 10**4}
@@ -117,7 +118,36 @@ def monthly_revenue(rows: list[dict[str, Any]], year: int) -> dict[int, dict[str
         for m, amt in re.findall(rf"{year}年(\d{{1,2}})月合併營收約為新台幣([\d,兆億萬仟佰]+元)", t):
             found.setdefault(int(m), {"value": parse_twd(amt) / 1e8, "evidence_id": ev["id"],
                                       "available_at": ev["available_at"], "quote": f"{year}年{m}月合併營收約為新台幣{amt}"})
+        # "一百一十五年九月份自結合併營收淨額為新台幣553億9仟9佰萬元，較前月合併營收淨額新台幣641億8仟3佰萬元"
+        for yr, mo, amt, prev in re.findall(r"([一二三四五六七八九十百]+)年([一二三四五六七八九十]+)月份自結合併營收淨額為新台幣"
+                                            r"([\d,兆億萬仟佰]+元)(?:，較前月合併營收淨額新台幣([\d,兆億萬仟佰]+元))?", t):
+            if _cn_int(yr) != roc:
+                continue
+            m = _cn_int(mo)
+            found.setdefault(m, {"value": parse_twd(amt) / 1e8, "evidence_id": ev["id"], "available_at": ev["available_at"],
+                                 "quote": f"{yr}年{mo}月份自結合併營收淨額為新台幣{amt}"})
+            if prev and m > 1:
+                found.setdefault(m - 1, {"value": parse_twd(prev) / 1e8, "evidence_id": ev["id"],
+                                         "available_at": ev["available_at"], "quote": f"較前月合併營收淨額新台幣{prev}"})
     return found
+
+
+_CN = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+
+
+def _cn_int(s: str) -> int:
+    """一百一十五 -> 115, 十二 -> 12, 九 -> 9."""
+    total, num = 0, 0
+    for ch in s:
+        if ch in _CN:
+            num = _CN[ch]
+        elif ch == "十":
+            total += (num or 1) * 10
+            num = 0
+        elif ch == "百":
+            total += (num or 1) * 100
+            num = 0
+    return total + num
 
 
 def _cumulative(rows: list[dict[str, Any]], year: int, month: int) -> dict[str, Any] | None:
@@ -144,30 +174,16 @@ def _already_reported(rows: list[dict[str, Any]], ticker: str, period: str) -> d
     return out
 
 
-def nowcast(ticker: str, cutoff_at: str, report_version_id: str | None = None) -> dict[str, Any]:
-    out: dict[str, Any] = {"ticker": ticker, "cutoff_at": cutoff_at, "report_version_id": report_version_id}
-    paths = _snapshot_for(cutoff_at)
-    if paths is None:
-        return {**out, "status": "no_snapshot", "message": "這份報告的資料截止沒有對應的前瞻快照，無法推估。"}
-    as_of = _ts(cutoff_at)
-    snap = json.loads(paths[0].read_text(encoding="utf-8"))
-    fin = (snap.get("financials") or {}).get(ticker)
-    if not fin:
-        return {**out, "status": "no_snapshot", "message": "快照裡沒有這家公司的財報。"}
-    quarters = [q for q in fin["quarters"] if q.get("available_at") and _ts(q["available_at"]) <= as_of]
-    quarters.sort(key=lambda q: q["period"])
-    out["company"] = fin.get("company_name")
+def _estimate(fin: dict[str, Any], rows: list[dict[str, Any]], ticker: str, as_of: datetime,
+              target: str | None = None) -> dict[str, Any]:
+    """The method itself, using only what was public by ``as_of``."""
+    quarters = sorted((q for q in fin["quarters"] if q.get("available_at") and _ts(q["available_at"]) <= as_of),
+                      key=lambda q: q["period"])
     if not quarters:
-        return {**out, "status": "insufficient", "message": "資料截止前沒有可用的季報。"}
-    target = _next_period(quarters[-1]["period"])
-    out["target_period"] = target
-    rows = _evidence(paths[1], ticker, as_of)
-
-    reported = _already_reported(rows, ticker, target)
-    if reported:
-        return {**out, "status": "already_reported", "reported": reported,
-                "message": f"{target} 的財報在資料截止前已公布，不需要推估。"}
-
+        return {"status": "insufficient", "message": "資料截止前沒有可用的季報。"}
+    target = target or _next_period(quarters[-1]["period"])
+    out: dict[str, Any] = {"target_period": target}
+    rows = [r for r in rows if _ts(r["available_at"]) <= as_of]
     year, months = _quarter_months(target)
     found = monthly_revenue(rows, year)
     inputs = [found[m] | {"month": f"{year}-{m:02d}"} for m in months if m in found]
@@ -185,12 +201,11 @@ def nowcast(ticker: str, cutoff_at: str, report_version_id: str | None = None) -
     if revenue is None:
         have = sorted(int(x["month"][-2:]) for x in inputs)
         return {**out, "status": "insufficient", "months_found": have,
-                "message": f"{target} 的三個月營收在資料截止前沒有全部公布（快照裡只有 "
+                "message": f"{target} 的三個月營收沒有全部公布（快照裡只有 "
                            f"{'、'.join(f'{m} 月' for m in have) or '0 個月'}），無法推估。"}
-
     last4 = [q for q in quarters if q.get("eps") is not None and q.get("revenue")][-4:]
     if len(last4) < 4:
-        return {**out, "status": "insufficient", "message": "資料截止前不足四季的 EPS 與營收。"}
+        return {**out, "status": "insufficient", "message": "不足四季的 EPS 與營收。"}
     ratios = [q["eps"] / q["revenue"] for q in last4]
     lo, base, hi = (round(revenue * r, 2) for r in (min(ratios), mean(ratios), max(ratios)))
     return {**out, "status": "estimated", "revenue": round(revenue, 2), "revenue_inputs": inputs,
@@ -201,16 +216,29 @@ def nowcast(ticker: str, cutoff_at: str, report_version_id: str | None = None) -
             "formula": f"{target} EPS ≈ 季營收 × 近四季「EPS／營收」的最低、平均、最高"}
 
 
-def build(published: list[dict[str, Any]]) -> dict[str, Any]:
-    """One nowcast per ticker, at the cutoff of that ticker's latest published (non-fixture) report."""
-    latest: dict[str, dict[str, Any]] = {}
-    for v in published:
-        rep = v["report"]
-        t = rep["ticker"]
-        if t not in latest or v.get("version_no", 0) > latest[t].get("version_no", 0):
-            latest[t] = v
-    items = [nowcast(v["report"]["ticker"], v["report"]["cutoff_at"], v["report_version_id"])
-             for _, v in sorted(latest.items())]
-    for it, v in zip(items, [latest[k] for k in sorted(latest)]):
-        it["report_version_no"] = v.get("version_no")
-    return {"ok": True, "label": LABEL, "caveats": CAVEATS, "items": items}
+def nowcast(ticker: str, cutoff_at: str, report_version_id: str | None = None) -> dict[str, Any]:
+    out: dict[str, Any] = {"ticker": ticker, "cutoff_at": cutoff_at, "report_version_id": report_version_id}
+    paths = _snapshot_for(cutoff_at)
+    if paths is None:
+        return {**out, "status": "no_snapshot", "message": "這份報告的資料截止沒有對應的前瞻快照，無法推估。"}
+    as_of = _ts(cutoff_at)
+    snap = json.loads(paths[0].read_text(encoding="utf-8"))
+    fin = (snap.get("financials") or {}).get(ticker)
+    if not fin:
+        return {**out, "status": "no_snapshot", "message": "快照裡沒有這家公司的財報。"}
+    out["company"] = fin.get("company_name")
+    rows = _evidence(paths[1], ticker, as_of)
+    quarters = [q for q in fin["quarters"] if q.get("available_at") and _ts(q["available_at"]) <= as_of]
+    if quarters:
+        target = _next_period(max(q["period"] for q in quarters))
+        reported = _already_reported(rows, ticker, target)
+        if reported:
+            # Retro nowcast: the same method with only what was public one second before the quarter's own
+            # report, i.e. what an analyst could have estimated in the window. Not compared with the reported
+            # EPS here (no scoring); the reported figure is shown as the published fact it is.
+            before = _ts(reported["available_at"]) - timedelta(seconds=1)
+            retro = _estimate(fin, rows, ticker, before, target) | {"as_of": before.isoformat()}
+            return {**out, "status": "already_reported", "target_period": target, "reported": reported,
+                    "retro": retro,
+                    "message": f"{target} 的財報在資料截止前已公布，不需要推估；下面是回溯推估。"}
+    return {**out, **_estimate(fin, rows, ticker, as_of)}
