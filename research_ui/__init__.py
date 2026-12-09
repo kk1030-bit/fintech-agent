@@ -10,6 +10,7 @@ POST /api/ui/mock/jobs/<id>/cancel  cancel a running MOCK job
 GET  /api/ui/reports/<rv_id>       published report detail (claims + sources), 0 LLM
 GET  /api/ui/evidence/<ev_id>      exact evidence version for the source drawer, 0 LLM
 GET  /api/ui/comparison/2454       peer-comparison panel (tool-reproduced values), 0 LLM
+GET  /api/ui/eps-nowcast            W13-A quarter EPS nowcast (after the experiment, not scored), 0 LLM
 GET  /api/ui/replays               recorded live runs (REPLAY), 0 LLM
 GET  /api/ui/replays/<id>          one recorded run with trace and review rounds
 POST /api/ui/jobs/<id>/report      (lead only) freeze a MOCK job into an immutable draft report version
@@ -47,6 +48,7 @@ from agents.publication import PublicationError
 from agents.snapshot import SnapshotToolbox
 
 from .comparison import build_comparison, company_row, referenced_evidence_ids
+from .eps_nowcast import build as build_eps_nowcast
 from .report_data import snapshot_context
 from .mock_jobs import SCENARIOS, MockJobs
 from .replays import get_replay, list_replays
@@ -486,6 +488,19 @@ def evidence_detail(ev_id: str):
             "synthetic_fixture": real is None,
         },
     })
+
+
+@bp.get("/api/ui/eps-nowcast")
+def eps_nowcast_panel():
+    """W13-A: quarter EPS nowcast from monthly revenue, at each ticker's latest published report cutoff.
+    Added after the formal experiment; read-only on the frozen forward snapshots, 0 LLM, not in any report or PDF."""
+    published, store_error = _real_published()
+    if store_error:
+        raise StoreUnavailable(store_error)
+    try:
+        return jsonify(build_eps_nowcast(published))
+    except (OSError, ValueError, KeyError) as exc:
+        return jsonify({"ok": False, "error": "eps_nowcast_unavailable", "message": str(exc)[:200]}), 503
 
 
 @bp.get("/api/ui/comparison/2454")

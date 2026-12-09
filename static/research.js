@@ -753,6 +753,45 @@
     }
   }
 
+  /* ---------------- W13-A: quarter EPS nowcast (after the experiment, not scored) ---------------- */
+  const EPS_STATUS = { estimated: ["已推估", "b-run"], already_reported: ["季報已公布・不需推估", "b-neutral"],
+    insufficient: ["資料不足・不推估", "b-warn"], no_snapshot: ["無對應快照", "b-neutral"] };
+
+  function epsCard(it) {
+    const st = EPS_STATUS[it.status] || [it.status, "b-neutral"];
+    const head = `<header><b>${esc(it.ticker)} ${esc(it.company || "")}</b>${badge(st[0], st[1])}</header>
+      <div class="hint" style="margin:0">依 ${esc(it.ticker)} 報告第 ${esc(it.report_version_no)} 版的資料截止 ${fmtTime(it.cutoff_at)}${it.target_period ? `・推估對象 ${esc(it.target_period)}` : ""}</div>`;
+    if (it.status === "already_reported") {
+      const r = it.reported;
+      return `<div class="eps-card">${head}<p class="hint" style="margin:0">${esc(it.message)}季報於 ${fmtTime(r.available_at)} 公布（<span class="mono">${esc(r.evidence_id)}</span>）${r.eps !== null ? `，公布的 EPS ${num(r.eps)} 元（<span class="mono">${esc(r.eps_evidence_id)}</span>）` : ""}。</p></div>`;
+    }
+    if (it.status !== "estimated") return `<div class="eps-card">${head}<p class="hint" style="margin:0">${esc(it.message)}</p></div>`;
+    const e = it.estimate;
+    return `<div class="eps-card">${head}
+      <div class="eps-range"><div><span>低</span><b>${num(e.low)}</b></div><div class="eps-base"><span>中</span><b>${num(e.base)}</b></div><div><span>高</span><b>${num(e.high)}</b></div></div>
+      <p class="hint" style="margin:0">${esc(it.formula)}；季營收 ${num(it.revenue)} 億元。單位：元／股。</p>
+      <details><summary class="hint" style="cursor:pointer">輸入與來源</summary>
+        <div class="sens-wrap"><table class="cmp-table sens-table data-table"><thead><tr><th>月份</th><th>營收（億元）</th><th>來源</th><th>可得時間</th></tr></thead>
+        <tbody>${it.revenue_inputs.map(x => `<tr><td>${esc(x.month)}</td><td>${num(x.value)}</td><td class="mono">${esc(x.evidence_id)}</td><td>${fmtTime(x.available_at)}</td></tr>`).join("")}</tbody></table></div>
+        <div class="sens-wrap"><table class="cmp-table sens-table data-table"><thead><tr><th>財報期</th><th>營收（億元）</th><th>EPS（來源）</th><th>每千億營收 EPS</th><th>可得時間</th></tr></thead>
+        <tbody>${it.ratio_quarters.map(q => `<tr><td>${esc(q.period)}</td><td>${num(q.revenue)}</td><td>${num(q.eps)}（${esc(q.eps_source === "mops_direct" ? "MOPS" : q.eps_source === "finmind_quarterly" ? "FinMind" : q.eps_source || "NA")}）</td><td>${num(q.eps_per_1000e8, 4)}</td><td>${fmtTime(q.available_at)}</td></tr>`).join("")}</tbody></table></div>
+      </details></div>`;
+  }
+
+  async function loadEps(attempt = 0) {
+    const panel = $("#epsPanel");
+    if (!panel) return;
+    try {
+      const d = await getJson("/api/ui/eps-nowcast");
+      panel.innerHTML = `<div class="reports">${d.items.length ? d.items.map(epsCard).join("") : `<div class="empty">目前沒有已發布的 LIVE 報告可以推估。</div>`}</div>
+        <ul class="checks">${d.caveats.map(c => `<li>${esc(c)}</li>`).join("")}</ul>`;
+    } catch (err) {
+      const wait = transient(err) && attempt < 4 ? retryLater(loadEps, attempt) : null;
+      panel.innerHTML = `<div class="empty error-box">EPS 推估讀取失敗：${esc(err.message)}${wait ? `；${Math.round(wait / 1000)} 秒後自動重試` : ""}
+        <div class="actions" style="justify-content:center;margin-top:8px"><button type="button" class="ghost" data-retry="eps">立即重試</button></div></div>`;
+    }
+  }
+
   /* ---------------- W04: source drawer ---------------- */
   let lastFocus = null;
   // Draft sections in the PDF's order and titles (report_pdf.SECTION_TITLES): the same report_version_id reads
@@ -880,7 +919,7 @@
 
   document.addEventListener("click", e => {
     const retry = e.target.closest("[data-retry]");
-    if (retry) { if (retry.dataset.retry === "published") loadPublished(); else loadComparison(); return; }
+    if (retry) { const k = retry.dataset.retry; if (k === "published") loadPublished(); else if (k === "eps") loadEps(); else loadComparison(); return; }
   });
   document.addEventListener("click", e => {
     const ref = e.target.closest("[data-evidence]");
@@ -904,6 +943,7 @@
   renderReview(null);
   loadPublished();
   loadComparison();
+  loadEps();
   loadReplayList();
   const replayParam = new URL(location.href).searchParams.get("replay");
   if (replayParam) openReplay(replayParam);
