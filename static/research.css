@@ -408,3 +408,5 @@ button.ghost:hover { border-color: var(--blue); background: var(--panel); }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .chev { transition: none; } }
 .panel > h2 { justify-content: flex-start; }
+/* RC2.1 (12/10): keep phone touch targets at 40px (the RC2 block above had set .btn-link back to 36px) */
+@media (max-width: 640px) { .btn-link { min-height: 40px; } }
