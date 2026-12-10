@@ -65,12 +65,12 @@ RECORD_NOTES = {
         "label": "覆核程式誤判，規則已修",
         "note": "這次停在證據不足，是覆核規則誤擋：收盤價、TTM EPS、本益比都與快照一致，只因 TTM EPS 的期間寫成"
                 "結尾季（2026Q2）就被列為 critical，模型兩輪覆核都判通過。11/14 已修正規則；11/15 以修正後規則重跑同題通過"
-                "（calib-v2-rules-check-1115-dual:CASE-04）。紀錄照實保留。依據：handoff/decisions-2026-10.md 第 35 節。",
+                "（calib-v2-rules-check-1115-dual:CASE-04）。紀錄照實保留。依據：專題決策紀錄第 35 節。",
     },
     "calib-v2-dual-postprice-1112:CASE-04": {
         "label": "覆核程式誤判，規則已修",
         "note": "這次停在證據不足，是覆核程式把「TTM 要四個連續單季」套到本益比造成的誤判，不是模型錯誤；"
-                "11/13 起規則已修正。紀錄照實保留。依據：handoff/decisions-2026-10.md 第 28 節。",
+                "11/13 起規則已修正。紀錄照實保留。依據：專題決策紀錄第 28 節。",
     },
 }
 
@@ -80,7 +80,7 @@ SUPERSEDED = {
     "researcher-v12-traces:CASE-13": {
         "label": "舊開發草稿，已廢除",
         "note": "這是 10/15 以前的舊開發草稿題目（2317 缺 CapEx），已廢除，與保留集 CASE-13 無關；保留集未被污染。"
-                "依據：handoff/decisions-2026-10.md 第 15 節、evaluation/source-audit-final.md 第一節第 3 點。",
+                "依據：專題決策紀錄第 15 節、來源稽核報告第一節第 3 點。",
     },
 }
 
@@ -147,22 +147,33 @@ def list_replays() -> list[dict[str, Any]]:
             for r in _load()]
 
 
+# RC2.1 (12/10): the step summaries read in Chinese; the raw codes stay in the record and in each event's fields.
+_DECISION = {"pass": "通過", "revise": "退回修正", "insufficient": "資料不足"}
+_DRAFT = {"draft": "草稿", "insufficient": "資料不足"}
+_TOOL = {"ok": "成功", "no_data": "查無資料", "invalid_input": "參數錯誤", "unreadable": "無法讀取"}
+
+
+def _zh(table: dict[str, str], code: Any) -> str:
+    return table.get(code, code if code is not None else "—")
+
+
 def _events(run: dict[str, Any]) -> list[dict[str, Any]]:
     out = []
     for s in run.get("steps", []):
         detail: dict[str, Any] = {}
         if s.get("event") == "tool_call":
-            detail = {"tool_status": s.get("status"), "summary": s.get("reason") or s.get("status")}
+            detail = {"tool_status": s.get("status"), "summary": s.get("reason") or _zh(_TOOL, s.get("status"))}
         elif s.get("event") == "model_call":
             detail = {"summary": f"第 {s.get('call_number')} 次模型請求・{s.get('prompt_version')}"
                                  + (f"・{s.get('total_tokens')} tokens" if s.get("total_tokens") else "")}
         elif s.get("event") == "review":
-            detail = {"summary": f"模型 {s.get('model_decision')}・規則 {s.get('rules_decision')}・最終 {s.get('final_decision')}"
-                                 + (f"・critical {', '.join(dict.fromkeys(s.get('critical') or []))}" if s.get("critical") else "")}
+            detail = {"summary": f"模型判{_zh(_DECISION, s.get('model_decision'))}・規則判{_zh(_DECISION, s.get('rules_decision'))}"
+                                 f"・最終{_zh(_DECISION, s.get('final_decision'))}"
+                                 + (f"・嚴重問題 {', '.join(dict.fromkeys(s.get('critical') or []))}" if s.get("critical") else "")}
         elif s.get("event") == "rules_check":
-            detail = {"summary": f"規則檢查 {s.get('rules_decision')}"}
+            detail = {"summary": f"規則檢查：{_zh(_DECISION, s.get('rules_decision'))}"}
         elif s.get("event") == "draft":
-            detail = {"summary": f"草稿狀態 {s.get('status')}"}
+            detail = {"summary": f"草稿狀態：{_zh(_DRAFT, s.get('status'))}"}
         else:
             detail = {"summary": s.get("status") or s.get("reason") or ""}
         out.append({"event_seq": s.get("seq"), "created_at": None, "role": s.get("role"),
