@@ -65,6 +65,14 @@
   function esc(value) {
     return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
+  // RC2.1 (12/10): some records store an item as {description, unknown_id} instead of a string; show its text
+  // (draft 「未知」 showed "[object Object]" since 11/15, e.g. replay CASE-19 of 11/14).
+  function unknownText(x) {
+    if (typeof x === "string") return x;
+    if (x && typeof x === "object") return x.description || x.text || x.summary || JSON.stringify(x);
+    return String(x);
+  }
+
   function fmtTime(iso, withSeconds = false) {
     if (!iso) return "—";
     const d = new Date(iso);
@@ -457,7 +465,7 @@
       }).join("")}
       ${(d.diff || []).filter(x => x.change === "removed").map(x => `<div class="claim removed"><div class="head"><span class="mono">${esc(x.claim_id)}</span>${badge("刪除", "b-bad")}</div><p>${esc(x.before.text)}</p></div>`).join("")}
       </div>
-      ${d.unknowns && d.unknowns.length ? `<p class="hint">未知：${esc(d.unknowns.join("；"))}</p>` : ""}` : `<div class="empty">還沒有草稿。</div>`;
+      ${d.unknowns && d.unknowns.length ? `<p class="hint">未知：${esc(d.unknowns.map(unknownText).join("；"))}</p>` : ""}` : `<div class="empty">還沒有草稿。</div>`;
 
     const canApprove = view.rounds.length && view.rounds[view.rounds.length - 1].final_decision === "pass";
     panel.innerHTML = `

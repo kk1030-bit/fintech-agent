@@ -26,3 +26,15 @@ def test_source_url_note_says_the_snapshot_paragraph_is_what_counts():
 def test_unresolved_fragment_reason_no_longer_mentions_obs():
     src = (ROOT / "research_ui" / "report_data.py").read_text(encoding="utf-8")
     assert "例如工具觀察編號 obs-*" not in src and "快照中找不到這個片段，或它在資料截止之後才可得" in src
+
+
+def test_draft_unknowns_stored_as_objects_show_their_text():
+    # RC2.1: replay CASE-19 (11/14) stores unknowns as {description, unknown_id}; the page showed "[object Object]"
+    assert "d.unknowns.map(unknownText)" in JS
+    assert "x.description || x.text || x.summary" in JS
+
+
+def test_phone_buttons_stay_40px_after_the_rc2_styles():
+    css = (ROOT / "static" / "research.css").read_text(encoding="utf-8")
+    assert css.rstrip().endswith("@media (max-width: 640px) { .btn-link { min-height: 40px; } }")
+
