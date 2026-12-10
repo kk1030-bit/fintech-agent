@@ -144,7 +144,7 @@ def test_empty_review_states_say_why(ui, clock, scenario, ticker, phrase):
 
 def test_single_mode_has_no_reviewer():
     view = review_view({"mode": "single", "status": "succeeded", "draft": {"claims": []}})
-    assert "single 模式沒有 Reviewer" in view["empty_reason"]
+    assert "單 Agent 模式（single）沒有覆核員" in view["empty_reason"]
 
 
 def test_approval_is_refused_without_login(ui):

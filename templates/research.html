@@ -58,7 +58,7 @@
                 <button type="submit" id="submitJob" {% if not mock_enabled %}disabled{% endif %}>送出研究{% if mock_enabled %}（MOCK）{% endif %}</button>
                 <button type="button" class="ghost" id="favToggle" aria-pressed="false">☆ 加入收藏</button>
               </div>
-              <p class="hint" id="entryHint">{% if mock_enabled %}送出後會建立一個 MOCK job；同一組條件只會回到同一個 job。{% else %}研究入口未啟用（只在測試環境開放）。{% endif %}</p>
+              <p class="hint" id="entryHint">{% if mock_enabled %}送出後會建立一個 MOCK job；同一組條件只會回到同一個 job。{% else %}研究入口未啟用：公開頁只供查看，不會啟動研究。{% endif %}</p>
             </form>
           <div class="replay-box">
             <label class="lbl" for="replaySelect">REPLAY 回放</label>
