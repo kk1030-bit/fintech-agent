@@ -671,3 +671,13 @@
   - 補上前瞻快照的實際產生時間、股價來源、除息金額，以及第 3 批鴻海沒有發布的原因。
 - **由組長端定稿**：之後論文的修改都在組長端做，避免兩邊各改一份。C 的 PR #75 已關閉、沒有合併，其中依最終事實表的修正新版都已包含。分章的舊稿（`docs/v12-chapters1-4.md`、`docs/v12-results-discussion.md` 與對應的 Word 檔）不再更新，以 `report/thesis-content-v1.docx` 為準。
 - **待補**：封面的學校、系所、組員姓名與指導教授（目前是 ○○○）；12/11 收盤後補第 3 批的 20 日報酬（表 5-8）。
+
+## 65. 2026-12-10 前瞻報酬的 4 份 FinMind 原始回應移出 git
+
+- **起因**：B 的前瞻資料最終稽核（W13-B，PR #74）指出，決策 58 把 4 份 FinMind 原始回應（2330、2317、2454 的 TaiwanStockPrice 與 TaiwanStockTradingDate，約 15 KB）放進了 `evaluation/forward/raw/`，和交接包「原始回應不進 git、不轉散布」的規則不一致。原因是 `.gitignore` 讓 `evaluation/` 底下的 json 都進版控，組長端 12/06 提交時沒有注意到。
+- **組長決定**（12/10）：採 B 的第 2 案，移出 git。
+  - 4 份從版控移除，原檔留在組長 Mac；sha256 和 `evaluation/forward/fetch-20261204.json` 的紀錄 4／4 相符。
+  - `.gitignore` 加上 `evaluation/forward/raw/`。12/11 補抓第 3 批 20 日股價時產生的原始回應也不會進 git。
+  - repo 保留 `prices-20261204.csv`、`trading-calendar-20261204.csv` 與 `fetch-20261204.json`。報酬計算與 B 的重算只用前兩個檔，結果不變。
+  - 12/06～12/10 已在 git 歷史裡的版本不清除：要強制推送才能清，檔案小、內容是公開股價，不值得。
+- **交接包**：`handoff/v12-data-manifest.md`、`handoff/data-reproduction.md` 補上這 4 份在組長端。B 的稽核文件與最終事實表寫的「待組長決定」以本節為準（最終事實表在凍結的 `data/`，不修改）。

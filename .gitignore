@@ -69,3 +69,5 @@ _backup/
 # W08-A：效能與唯讀測試原始值（手冊指定路徑）
 !performance/**/*.json
 !performance/**/*.csv
+# 決策 65：前瞻報酬的 FinMind 原始回應只留在組長端（原始回應不進 git、不轉散布）
+evaluation/forward/raw/
