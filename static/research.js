@@ -29,7 +29,7 @@
   // RC2.1 (12/10): stop reasons, step types, tools and modes read in Chinese; the codes stay in 模型與紀錄資訊 and
   // in each trace step's details (and in the records / thesis).
   const STOP_TEXT = {
-    review_pass: "覆核通過", researcher_insufficient: "研究員判定資料不足", review_insufficient: "覆核判定證據不足",
+    review_pass: "覆核通過", researcher_insufficient: "研究員判定資料不足", review_insufficient: "覆核判定證據不足", unresolved_critical: "仍有嚴重問題未解決",
     reserved_for_review: "研究預算用完（剩下的請求保留給覆核）", input_too_large: "輸入超過長度上限",
     call_limit: "模型請求次數用完", tool_limit: "工具呼叫次數用完", supplement_limit: "補查輪數用完",
     token_limit: "token 用量達上限", recursion_limit: "流程步數達上限", active_time_limit: "執行時間達上限",
@@ -48,7 +48,7 @@
   const RISK_CLS = { high: "b-bad", medium: "b-warn", low: "b-ok", unassessed: "b-neutral" };
   const VAL_CLS = { below_model: "b-run", above_model: "b-run", near_model: "b-neutral", undeterminable: "b-neutral" };
   const DECISION = { pass: ["通過", "b-ok"], revise: ["退回修正", "b-warn"], insufficient: ["資料不足", "b-bad"] };
-  const SEVERITY = { critical: ["critical", "b-bad"], minor: ["minor", "b-warn"] };
+  const SEVERITY = { critical: ["嚴重", "b-bad"], minor: ["輕微", "b-warn"] };
   const ISSUE_SOURCE = { rules: "確定性規則", model: "覆核員模型", both: "模型＋規則", recorded: "紀錄檔", unknown: "—" };
   const RISK_NOTE = "資料品質風險只代表既定資料檢查的結果；「低」不代表股價風險低。";
 
@@ -470,7 +470,7 @@
     const roundFor = d ? view.rounds.find(r => r.round === d.version) : null;
     const flagged = new Set(roundFor ? roundFor.issues.filter(i => i.severity === "critical").map(i => i.claim_id) : []);
     const draftHtml = d ? `
-      <div class="actions"><b>草稿 v${d.version}</b>${badge(d.status === "insufficient" ? "insufficient" : "draft", d.status === "insufficient" ? "b-warn" : "b-neutral")}
+      <div class="actions"><b>草稿 v${d.version}</b>${badge(d.status === "insufficient" ? "資料不足" : "草稿", d.status === "insufficient" ? "b-warn" : "b-neutral")}
         ${d.version > 1 ? `<span class="hint" style="margin:0">與 v${d.version - 1} 比較</span>` : ""}</div>
       <div class="claims">${d.claims.map(c => {
         const k = KIND[c.kind] || [c.kind, "b-neutral"];
@@ -489,7 +489,7 @@
 
     const canApprove = view.rounds.length && view.rounds[view.rounds.length - 1].final_decision === "pass";
     panel.innerHTML = `
-      <div class="actions">${badge(`補查 ${view.supplement_rounds || 0}/2 輪`, "b-neutral")}${badge(`發布狀態：${view.publication_status === "published" ? "已發布" : "未發布（draft）"}`, "b-neutral")}</div>
+      <div class="actions">${badge(`補查 ${view.supplement_rounds || 0}/2 輪`, "b-neutral")}${badge(`發布狀態：${view.publication_status === "published" ? "已發布" : "未發布（草稿）"}`, "b-neutral")}</div>
       <div class="sub">覆核紀錄</div>${rounds}
       <div class="sub">草稿版本（舊版保留，不覆蓋）</div>${tabs}${draftHtml}
       ${view.drafts_complete ? "" : `<p class="footnote">這份紀錄只保存最後一版草稿，較早版本無法比較。</p>`}
