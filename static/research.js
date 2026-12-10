@@ -25,12 +25,31 @@
     cancelled: ["已取消", "b-neutral"]
   };
   const STAGE_TEXT = { research: "研究", tools: "工具", review: "覆核", revision: "修正", finished: "結束" };
-  const ROLE_TEXT = { researcher: "Researcher", reviewer: "Reviewer", system: "系統" };
+  const ROLE_TEXT = { researcher: "研究員", reviewer: "覆核員", system: "系統" };
+  // RC2.1 (12/10): stop reasons, step types, tools and modes read in Chinese; the codes stay in 模型與紀錄資訊 and
+  // in each trace step's details (and in the records / thesis).
+  const STOP_TEXT = {
+    review_pass: "覆核通過", researcher_insufficient: "研究員判定資料不足", review_insufficient: "覆核判定證據不足",
+    reserved_for_review: "研究預算用完（剩下的請求保留給覆核）", input_too_large: "輸入超過長度上限",
+    call_limit: "模型請求次數用完", tool_limit: "工具呼叫次數用完", supplement_limit: "補查輪數用完",
+    token_limit: "token 用量達上限", recursion_limit: "流程步數達上限", active_time_limit: "執行時間達上限",
+    daily_quota_exhausted: "當日配額用完", rate_limited: "API 限流", cancel_requested: "已要求取消",
+    cancelled_by_operator: "操作者取消", worker_error: "執行程式錯誤", tool_error: "工具錯誤", model_error: "模型錯誤",
+    mock_completed: "MOCK 流程完成", publication_failed: "發布失敗", pdf_failed: "PDF 產生失敗", store_error: "資料庫錯誤"
+  };
+  const stopText = code => code ? (STOP_TEXT[code] || code) : "—";
+  const EVENT_TEXT = {
+    model_call: "模型請求", tool_call: "呼叫工具", draft: "提交草稿", review: "覆核結果", review_normalized: "整理覆核意見",
+    review_invalid: "覆核格式無效", rules_check: "規則檢查", stop_facts: "停止紀錄", calls_skipped: "略過重複呼叫",
+    context_digested: "壓縮上下文", model_error: "模型錯誤", lease_recovered: "中斷後恢復"
+  };
+  const toolText = name => TOOL_TEXT[name] ? `${TOOL_TEXT[name]}（${name}）` : name;  // TOOL_TEXT: see the source drawer below
+  const MODE_TEXT = { dual: "雙 Agent", single: "單 Agent", workflow: "固定流程" };
   const RISK_CLS = { high: "b-bad", medium: "b-warn", low: "b-ok", unassessed: "b-neutral" };
   const VAL_CLS = { below_model: "b-run", above_model: "b-run", near_model: "b-neutral", undeterminable: "b-neutral" };
   const DECISION = { pass: ["通過", "b-ok"], revise: ["退回修正", "b-warn"], insufficient: ["資料不足", "b-bad"] };
   const SEVERITY = { critical: ["critical", "b-bad"], minor: ["minor", "b-warn"] };
-  const ISSUE_SOURCE = { rules: "確定性規則", model: "Reviewer 模型", both: "模型＋規則", recorded: "紀錄檔", unknown: "—" };
+  const ISSUE_SOURCE = { rules: "確定性規則", model: "覆核員模型", both: "模型＋規則", recorded: "紀錄檔", unknown: "—" };
   const RISK_NOTE = "資料品質風險只代表既定資料檢查的結果；「低」不代表股價風險低。";
 
   function pct(v) { return (v * 100).toFixed(1) + "%"; }
@@ -347,15 +366,16 @@
       ${note}
       ${recovered ? `<p class="hint">worker 中途中斷，已由檢查點接手繼續；已用的請求與工具次數延續，沒有歸零。</p>` : ""}
       <dl class="kv">
-        <dt>標的</dt><dd>${esc(job.ticker)}・${esc(job.mode)}</dd>
+        <dt>標的</dt><dd>${esc(job.ticker)}・${esc(MODE_TEXT[job.mode] || job.mode)}</dd>
         <dt>資料截止</dt><dd>${fmtTime(job.cutoff_at)}</dd>
-        <dt>停止原因</dt><dd>${esc(job.stop_reason || "—")}</dd>
+        <dt>停止原因</dt><dd>${esc(stopText(job.stop_reason))}</dd>
         ${job.replay ? `<dt>案例</dt><dd>${job.replay.superseded ? `${badge(job.replay.superseded.label, "b-bad")} ` : ""}${job.replay.record_note ? `${badge(job.replay.record_note.label, "b-warn")} ` : ""}${esc(job.replay.case_id)}・${esc(job.replay.category)}・${esc(job.replay.title)}</dd>` : ""}
       </dl>
       <details class="more"><summary>模型與紀錄資訊</summary><dl class="kv">
         <dt>模型</dt><dd>${esc(job.model_id || "未設定（MOCK 不呼叫模型）")}・prompt ${esc(job.prompt_version)}</dd>
         <dt>快照</dt><dd class="mono">${esc(job.source_snapshot_id)}</dd>
         <dt>job_id</dt><dd class="mono">${esc(job.job_id)}</dd>
+        <dt>代碼</dt><dd class="mono">stop_reason ${esc(job.stop_reason || "—")}・mode ${esc(job.mode || "—")}</dd>
         ${job.replay ? `<dt>紀錄來源</dt><dd class="mono">${esc(job.replay.file)}・commit ${esc(job.replay.commit)}・${fmtTime(job.replay.generated_at)}</dd>` : ""}
       </dl></details>
       <div class="meters">
@@ -376,7 +396,7 @@
     $("#jobPanel").innerHTML = `<div class="empty error-box">${esc(msg)}</div>`;
   }
 
-  const TOOL_STATUS = { ok: ["ok", "b-ok"], no_data: ["no_data", "b-warn"], invalid_input: ["invalid_input", "b-bad"] };
+  const TOOL_STATUS = { ok: ["成功", "b-ok"], no_data: ["查無資料", "b-warn"], invalid_input: ["參數錯誤", "b-bad"], unreadable: ["無法讀取", "b-warn"] };
 
   // W13-A (RC2): each step is a row that opens to show its summary, arguments, source IDs and timing.
   function renderTrace(events) {
@@ -396,8 +416,8 @@
         : (e.tool_name ? `<div class="line2">來源 ID：無</div>` : "");
       const args = d.args_redacted ? `<div class="line2 mono">參數 ${esc(JSON.stringify(d.args_redacted))}</div>` : "";
       const meta = [e.created_at ? fmtTime(e.created_at, true) : "", d.latency_ms != null ? `耗時 ${esc(d.latency_ms)} ms` : "", d.output_hash ? `輸出 hash ${esc(d.output_hash)}` : ""].filter(Boolean).join("・");
-      const more = `${d.summary ? `<div class="line2">${esc(d.summary)}</div>` : ""}${d.decision_summary ? `<div class="line2">決策摘要：${esc(d.decision_summary)}</div>` : ""}${args}${refs}${meta ? `<div class="line2">${meta}</div>` : ""}`;
-      const line1 = `<span class="seq">#${esc(e.event_seq)}</span><span class="line1">${badge(ROLE_TEXT[e.role] || e.role || "系統", "b-neutral")}<b>${esc(e.event_type)}</b>${e.tool_name ? badge(e.tool_name, "b-run") : ""}${ts ? badge(ts[0], ts[1]) : ""}${d.mock ? badge("MOCK", "b-fixture") : ""}</span>`;
+      const more = `${d.summary ? `<div class="line2">${esc(d.summary)}</div>` : ""}${d.decision_summary ? `<div class="line2">決策摘要：${esc(d.decision_summary)}</div>` : ""}${args}${refs}${meta ? `<div class="line2">${meta}</div>` : ""}<div class="line2 mono">類型代碼 ${esc(e.event_type)}${e.tool_name ? `・工具 ${esc(e.tool_name)}` : ""}</div>`;
+      const line1 = `<span class="seq">#${esc(e.event_seq)}</span><span class="line1">${badge(ROLE_TEXT[e.role] || e.role || "系統", "b-neutral")}<b>${esc(EVENT_TEXT[e.event_type] || e.event_type)}</b>${e.tool_name ? badge(toolText(e.tool_name), "b-run") : ""}${ts ? badge(ts[0], ts[1]) : ""}${d.mock ? badge("MOCK", "b-fixture") : ""}</span>`;
       return `<li class="r-${esc(e.role || "system")}">${more
         ? `<details><summary>${line1}</summary><div class="trace-more">${more}</div></details>`
         : `<div class="trace-row">${line1}</div>`}</li>`;
@@ -424,14 +444,14 @@
 
   function renderReview(view, opts = {}) {
     const panel = $("#reviewPanel");
-    if (!view) { panel.innerHTML = `<div class="empty">選擇 job 或回放後，這裡顯示 Reviewer 每一輪的決定、退件項目與草稿版本。</div>`; return; }
+    if (!view) { panel.innerHTML = `<div class="empty">選擇 job 或回放後，這裡顯示覆核員每一輪的決定、退件項目與草稿版本。</div>`; return; }
     reviewState.view = view;
     if (!reviewState.version || reviewState.version > view.drafts.length) reviewState.version = view.drafts.length || null;
     const rounds = view.rounds.length ? view.rounds.map(r => {
       const fd = DECISION[r.final_decision] || [r.final_decision || "—", "b-neutral"];
       return `<div class="round">
         <div class="actions"><b>第 ${esc(r.round)} 輪</b>${badge(`最終：${fd[0]}`, fd[1])}
-          <span class="hint" style="margin:0">模型 ${esc(r.model_decision || "—")}・規則 ${esc(r.rules_decision || "—")}（較嚴者為準）</span></div>
+          <span class="hint" style="margin:0">模型判${esc((DECISION[r.model_decision] || [r.model_decision || "—"])[0])}・規則判${esc((DECISION[r.rules_decision] || [r.rules_decision || "—"])[0])}（較嚴者為準）</span></div>
         ${r.decision_summary ? `<p class="hint">${esc(r.decision_summary)}</p>` : ""}
         ${r.issues.length ? `<table class="issues"><thead><tr><th>主張</th><th>嚴重度</th><th>問題</th><th>要補的證據</th><th>提出者</th></tr></thead><tbody>${r.issues.map(i => {
           const sv = SEVERITY[i.severity] || [i.severity, "b-neutral"];
@@ -472,7 +492,7 @@
       <div class="actions">${badge(`補查 ${view.supplement_rounds || 0}/2 輪`, "b-neutral")}${badge(`發布狀態：${view.publication_status === "published" ? "已發布" : "未發布（draft）"}`, "b-neutral")}</div>
       <div class="sub">覆核紀錄</div>${rounds}
       <div class="sub">草稿版本（舊版保留，不覆蓋）</div>${tabs}${draftHtml}
-      ${view.drafts_complete ? "" : `<p class="footnote">這份紀錄只保存最後一版草稿，較早版本無法比較（已向組長提出 CR-A04：每一版草稿都存進 checkpoint）。</p>`}
+      ${view.drafts_complete ? "" : `<p class="footnote">這份紀錄只保存最後一版草稿，較早版本無法比較。</p>`}
       <div class="approve">
         <button type="button" id="approveBtn" ${canApprove ? "" : "disabled"}>核准發布</button>
         <span class="hint" id="approveNote">${canApprove ? "覆核通過不等於發布；發布需要登入的組長：先建立版本、確認 hash，再核准發布。" : "覆核尚未通過，不能核准。"}</span>
@@ -534,7 +554,7 @@
       });
       const opt = r => {
         const flag = r.superseded || r.record_note;
-        return `<option value="${esc(r.replay_id)}">${r.demo_path ? `★${esc(r.demo_path)}・` : ""}${flag ? `【${esc(flag.label)}】` : ""}${esc(r.case_id)}・${esc(r.ticker)}・${esc(r.category)}・${esc(r.stop_reason)}${r.review_rounds ? `・覆核 ${r.review_rounds} 輪` : ""}（${esc((r.generated_at || "").slice(0, 10))}・${esc((r.prompt_versions || {}).researcher || "")}）</option>`;
+        return `<option value="${esc(r.replay_id)}">${r.demo_path ? `★${esc(r.demo_path)}・` : ""}${flag ? `【${esc(flag.label)}】` : ""}${esc(r.case_id)}・${esc(r.ticker)}・${esc(r.category)}・${esc(stopText(r.stop_reason))}${r.review_rounds ? `・覆核 ${r.review_rounds} 輪` : ""}（${esc((r.generated_at || "").slice(0, 10))}・${esc((r.prompt_versions || {}).researcher || "")}）</option>`;
       };
       sel.innerHTML = `<option value="">選擇一次真實執行紀錄…</option>` + groups.map(g =>
         `<optgroup label="${esc(g.key)}">${g.rows.map(opt).join("")}</optgroup>`).join("");
@@ -728,7 +748,7 @@
 
   function cell(m, fmt) {
     if (m.value !== null && m.value !== undefined) {
-      const mismatch = m.consistent === false ? `<div class="cell-na">與 B 快照 ${esc(m.snapshot_value)} 不一致</div>` : "";
+      const mismatch = m.consistent === false ? `<div class="cell-na">與資料快照 ${esc(m.snapshot_value)} 不一致</div>` : "";
       return `<span class="cell-val">${esc(fmt(m.value))}</span>${mismatch}`;
     }
     const snap = m.snapshot_value !== null && m.snapshot_value !== undefined
@@ -756,7 +776,7 @@
       const ps = d.peer_stats;
       panel.innerHTML = `
         <div class="cmp-head">
-          ${d.synthetic_fixture ? badge("FIXTURE／待 B、D 確認", "b-fixture") : badge("B 真實快照・待 D 覆核", "b-run")}
+          ${d.synthetic_fixture ? badge("FIXTURE／待確認", "b-fixture") : badge("真實資料快照・待覆核", "b-run")}
           <span>報價基準日 ${esc(d.price_as_of)}</span>・<span>資料截止 ${fmtTime(d.cutoff_at)}</span>・<span class="mono">${esc(d.method_version)}</span>
           ${d.periods_consistent ? "" : badge("財報期不一致", "b-warn")}
         </div>
@@ -776,7 +796,7 @@
         <p class="hint">同業平均　${statLine("P/E", ps.pe_ttm, v => v.toFixed(2) + " 倍", ps.snapshot_values.pe_ttm)}　${statLine("P/B", ps.pb, v => v.toFixed(2) + " 倍", ps.snapshot_values.pb)}　${statLine("單季營收 YoY", ps.revenue_yoy_quarter, pct, ps.snapshot_values.revenue_yoy_quarter)}<br>${esc(ps.basis)}；排除：${esc(ps.excluded.join("、"))}${ps.period_note ? `；<b>${esc(ps.period_note)}</b>，各列財報期見上表` : ""}</p>
         ${sensitivity(d)}
         <p class="footnote">${esc(d.data_status)}。DCF 假設：WACC ${pct(d.dcf_assumptions.wacc)}、g ${pct(d.dcf_assumptions.terminal_growth)}、${esc(d.dcf_assumptions.fcf_basis)}（${esc(d.dcf_assumptions.source)}）。${esc(d.valuation_footnote)}</p>
-        ${d.checks.length ? `<details><summary class="hint" style="cursor:pointer">待 B、D 處理的 ${d.checks.length} 項資料問題</summary><ul class="checks">${d.checks.map(c => `<li>${esc(c.ticker)}・${esc(c.metric)}：${esc(c.issue)}</li>`).join("")}</ul></details>` : ""}
+        ${d.checks.length ? `<details><summary class="hint" style="cursor:pointer">待處理的 ${d.checks.length} 項資料問題</summary><ul class="checks">${d.checks.map(c => `<li>${esc(c.ticker)}・${esc(c.metric)}：${esc(c.issue)}</li>`).join("")}</ul></details>` : ""}
         <p class="footnote">主值只顯示工具可由快照重現的數字；缺值一律 NA＋原因，不以 0 補。P/E、P/B 不使用營收或獲利比代替。</p>`;
     } catch (err) {
       const panel = $("#comparisonPanel");
@@ -814,7 +834,7 @@
 
   // A cited tool observation (obs-*), traced through the job's own tool record (B, 11/15).
   const TOOL_TEXT = { read_evidence: "讀取來源片段", search_evidence: "搜尋來源", get_financial_snapshot: "財報快照",
-    get_price_window: "股價視窗", get_macro_snapshot: "總經資料", calculate_metrics: "計算指標" };
+    get_price_window: "股價視窗", get_macro_snapshot: "總經資料", calculate_metrics: "計算指標", get_evidence_by_id: "依編號取來源" };
   function targetHtml(t, reportId) {
     const cut = t.cutoff_ok === undefined ? "" : badge(t.cutoff_ok ? "cutoff 前可得" : "cutoff 後才可得", t.cutoff_ok ? "b-ok" : "b-bad");
     if (t.kind === "evidence") {
@@ -877,7 +897,7 @@
       if (e.kind === "observation") { $("#drawerBody").innerHTML = observationHtml(e, reportId); return; }
       const isSnap = e.kind === "financial_snapshot";
       $("#drawerBody").innerHTML = `
-        <div class="actions">${e.synthetic_fixture ? badge("FIXTURE", "b-fixture") : ""}${isSnap ? badge("財報快照・工具結果", "b-run") : e.hash_match ? badge("hash 吻合", "b-ok") : badge("hash 不符・待 B 核對", "b-bad")}${e.cutoff_check ? badge(e.cutoff_check, e.cutoff_check.startsWith("cutoff 前") ? "b-ok" : "b-bad") : ""}</div>
+        <div class="actions">${e.synthetic_fixture ? badge("FIXTURE", "b-fixture") : ""}${isSnap ? badge("財報快照・工具結果", "b-run") : e.hash_match ? badge("hash 吻合", "b-ok") : badge("hash 不符・待核對", "b-bad")}${e.cutoff_check ? badge(e.cutoff_check, e.cutoff_check.startsWith("cutoff 前") ? "b-ok" : "b-bad") : ""}</div>
         <dl class="kv">
           <dt>來源版本</dt><dd class="mono">${esc(e.evidence_version_id)}</dd>
           <dt>可得時間</dt><dd>${fmtTime(e.available_at)}</dd>

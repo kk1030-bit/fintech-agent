@@ -85,11 +85,11 @@ def review_view(job: dict[str, Any]) -> dict[str, Any]:
     empty_reason = None
     if not rounds:
         if job.get("mode") == "single":
-            empty_reason = "single 模式沒有 Reviewer，本 job 不會有覆核紀錄。"
+            empty_reason = "單 Agent 模式（single）沒有覆核員（Reviewer），本 job 不會有覆核紀錄。"
         elif job.get("status") in ("queued", "running") and job.get("stage") in ("research", "tools", None):
-            empty_reason = "Researcher 還在研究，草稿完成後才會進入覆核。"
+            empty_reason = "研究員還在研究，草稿完成後才會進入覆核。"
         elif (job.get("draft") or {}).get("status") == "insufficient" or job.get("stop_reason") == "researcher_insufficient":
-            empty_reason = "Researcher 判定資料不足並停止，沒有送出可覆核的草稿，所以沒有模型覆核。"
+            empty_reason = "研究員判定資料不足並停止，沒有送出可覆核的草稿，所以沒有模型覆核。"
         elif job.get("status") in ("paused_quota", "timed_out", "failed", "cancelled"):
             empty_reason = f"job 在覆核前停止（{job.get('stop_reason') or job.get('status')}），沒有覆核紀錄。"
         else:

@@ -315,8 +315,8 @@ def build_comparison() -> dict[str, Any]:
         "peer_snapshot_file": "data/v12-peer-snapshot.json",
         "method_version": METHOD_VERSION,
         "synthetic_fixture": synthetic is not False,
-        "data_status": "B 標示為真實資料（synthetic_fixture=false），待 D 覆核" if synthetic is False
-                       else "B 未標示真實或合成，一律以 FIXTURE 呈現",
+        "data_status": "真實資料（非合成），待覆核" if synthetic is False
+                       else "未標示真實或合成，一律以 FIXTURE 呈現",
         "periods_consistent": periods_consistent,
         "rows": rows,
         "peer_stats": {
