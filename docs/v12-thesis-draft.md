@@ -381,7 +381,7 @@ Agent 只能透過六個白名單工具讀取凍結的快照：搜尋證據、�
 - （二）第 2 批（資料截止 11 月 6 日，Agent v1）：台積電通過覆核並發布；鴻海、聯發科停在證據不足。
 - （三）第 3 批（資料截止 11 月 13 日，Agent v2）：鴻海、聯發科通過覆核，聯發科的報告已發布，鴻海因已有第 1 批的已發布報告而沒有再發布；台積電的最後一次輸出不是合格的 JSON（輸出 1,496 token，接近單次 1,500 的上限），程式判定草稿無效而停止，紀錄上的狀態雖為證據不足，原因其實是輸出格式。
 
-表 5-7 與表 5-8 依實際股價計算各份研究的報酬（資料至 2026 年 12 月 4 日收盤）：以截止時間後下一個交易日的開盤價進場，第 1、5、20 個交易日的收盤價出場，使用 FinMind 的未還原股價與交易日曆；百分比四捨五入到小數第二位。
+表 5-7 與表 5-8 依實際股價計算各份研究的報酬（資料至 2026 年 12 月 11 日收盤）：以截止時間後下一個交易日的開盤價進場，第 1、5、20 個交易日的收盤價出場，使用 FinMind 的未還原股價與交易日曆；百分比四捨五入到小數第二位。
 
 表 5-7　前瞻報酬（第 1、2 批，Agent v1）
 | 前瞻研究 | 批次（資料截止） | 進場日 | 1 日 | 5 日 | 20 日 |
@@ -396,11 +396,11 @@ Agent 只能透過六個白名單工具讀取凍結的快照：搜尋證據、�
 表 5-8　前瞻報酬（第 3 批，Agent v2）
 | 前瞻研究 | 批次（資料截止） | 進場日 | 1 日 | 5 日 | 20 日 |
 |---|---|---|---|---|---|
-| 台積電（2330） | 第 3 批（11/13） | 11/16 | -5.34% | -14.53% | NA |
-| 鴻海（2317） | 第 3 批（11/13） | 11/16 | -8.19% | -11.76% | NA |
-| 聯發科（2454） | 第 3 批（11/13） | 11/16 | -7.44% | -18.29% | NA |
+| 台積電（2330） | 第 3 批（11/13） | 11/16 | -5.34% | -14.53% | -14.10% |
+| 鴻海（2317） | 第 3 批（11/13） | 11/16 | -8.19% | -11.76% | -13.45% |
+| 聯發科（2454） | 第 3 批（11/13） | 11/16 | -7.44% | -18.29% | -15.00% |
 
-註：第 3 批的 20 日報酬要到 2026 年 12 月 11 日收盤後才可得，記為 NA；其觀察期內台積電於 12 月 10 日除息（每股 7.0 元），依既有規則只標記、不還原；其他 8 份的觀察期內沒有除權息。
+註：第 3 批的 20 日報酬以 2026 年 12 月 11 日的收盤價計算。台積電第 3 批的 20 日觀察期內於 12 月 10 日除息（每股 7.0 元），依既有規則只標記、不還原，這一格的報酬含除息的影響；其他 8 份的觀察期內沒有除權息。
 
 9 份前瞻研究都沒有給出漲跌方向，因此表中的報酬只反映當期市場的走勢，不能用來評價報告的好壞，本研究也不計算方向命中率。
 
@@ -572,6 +572,6 @@ Yao, S., J. Zhao, D. Yu, N. Du, I. Shafran, K. Narasimhan, and Y. Cao. 2023. “
 | 第四章 | docs/v12-evaluation-method.md（含附錄 4-A）；protocol-v1.md；rubric-v1-confirmed-1116.md；v12-runner-freeze.md；insufficient-categories-v1.md；evaluation/v12-forward-manifest.csv；research/forward-data-audit-final.md 第四節；決策紀錄第 22、31、41、44–50、52、54 節 |
 | 第五章第一至四節、附錄二 | evaluation/v12-formal-metrics.md；evaluation/formal/metrics-v2.json；evaluation/formal/classification-v2.csv；evaluation/formal-v2-provider-errors.md；決策紀錄第 57、60、62、63 節 |
 | 第五章第五節 | agent/calib-v2-task-rehearsal-1114-dual.json（決策紀錄第 35 節）；research/forward-batch-3-audit.md 第五節（決策紀錄第 38 節） |
-| 第五章第六節 | evaluation/v12-forward-manifest.csv；research/forward-batch-1-reports.json、forward-batch-2-reports.json、forward-batch-3.json；research/forward-batch-3-audit.md；evaluation/v12-forward-returns-20261204.csv（決策紀錄第 58、59 節）；data/v12-final-facts.md F-23～F-35；research/forward-data-audit-final.md |
+| 第五章第六節 | evaluation/v12-forward-manifest.csv；research/forward-batch-1-reports.json、forward-batch-2-reports.json、forward-batch-3.json；research/forward-batch-3-audit.md；evaluation/v12-forward-final.csv（決策紀錄第 58、59、66、67 節）；data/v12-final-facts.md F-23～F-35；research/forward-data-audit-final.md |
 | 第六章第二節 | docs/v12-limitations-midterm.md；evaluation/v12-formal-metrics.md；決策紀錄第 45、48、51、55、57、60 節 |
 | 附錄一 | calib-v1-scores-D.txt；dev-runs-calib-v1.jsonl；calib-v2-scores-D.txt；calib-v2-check-B.md |
