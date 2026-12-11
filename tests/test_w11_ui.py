@@ -38,3 +38,11 @@ def test_phone_buttons_stay_40px_after_the_rc2_styles():
     css = (ROOT / "static" / "research.css").read_text(encoding="utf-8")
     assert css.rstrip().endswith("@media (max-width: 640px) { .btn-link { min-height: 40px; } }")
 
+
+
+def test_codes_inside_recorded_review_text_read_in_chinese_on_screen():
+    # RC2.1 (12/11): rule/model wording stays in the records; the page swaps tool and field codes for Chinese names
+    assert "function plainCodes(text)" in JS
+    assert "esc(plainCodes(i.reason))" in JS and "esc(plainCodes(i.required_evidence)" in JS
+    assert 'unknowns: "未知事項"' in JS and 'eps_ttm: "近四季 EPS"' in JS
+    assert "紀錄檔本身不變" in JS
