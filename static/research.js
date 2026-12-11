@@ -38,6 +38,25 @@
     mock_completed: "MOCK 流程完成", publication_failed: "發布失敗", pdf_failed: "PDF 產生失敗", store_error: "資料庫錯誤"
   };
   const stopText = code => code ? (STOP_TEXT[code] || code) : "—";
+  // RC2.1 (12/11): review texts are the records' own wording (rules engine and model output). On screen, tool,
+  // field and status codes inside them read in Chinese; finance terms (TTM, EPS, TWD…) and source IDs (obs-1,
+  // ev-…) stay. The records themselves are unchanged (note in the review panel).
+  const CODE_WORDS = {
+    unknowns: "未知事項", unknown: "未知事項", limitations: "限制", limitation: "限制", eps_ttm: "近四季 EPS",
+    pe_ttm: "本益比（TTM）", fcf_ttm: "近四季自由現金流", null: "空值", None: "空值", ticker: "股票代號",
+    cutoff_at: "資料截止時間", cutoff: "資料截止時間", available_at: "可得時間", evidence_version_id: "來源版本編號",
+    review_feedback: "覆核意見", no_data: "查無資料", unreadable: "無法讀取", unauthorized: "未授權",
+    insufficient: "資料不足", critical: "嚴重", Researcher: "研究員", Reviewer: "覆核員", job: "研究任務", vintage: "歷史版本"
+  };
+  function plainCodes(text) {
+    if (!text) return text;
+    let t = String(text).replace(/(?<![\w-])([a-z]+(?:_[a-z]+)+)\(([^)]*)\)/g,
+      (m, tool, args) => TOOL_TEXT[tool] ? `「${TOOL_TEXT[tool]}」工具（${args.replace(/,\s*/g, "、")}）` : m);
+    t = t.replace(/(?<![\w-])([a-z]+(?:_[a-z]+)+)(?![\w-])/g, (m, tool) => TOOL_TEXT[tool] ? `「${TOOL_TEXT[tool]}」工具` : m);
+    t = t.replace(/(?<![\w-])([A-Za-z_]+)(?![\w-])/g, (m, w) => CODE_WORDS[w] || m);
+    // the spaces that sat around the English words are dropped between Chinese characters
+    return t.replace(/([\u3000-\u9fff\uff00-\uffef])[ ]+(?=[\u3000-\u9fff\uff00-\uffef])/g, "$1");
+  }
   const EVENT_TEXT = {
     model_call: "模型請求", tool_call: "呼叫工具", draft: "提交草稿", review: "覆核結果", review_normalized: "整理覆核意見",
     review_invalid: "覆核格式無效", rules_check: "規則檢查", stop_facts: "停止紀錄", calls_skipped: "略過重複呼叫",
@@ -416,7 +435,7 @@
         : (e.tool_name ? `<div class="line2">來源 ID：無</div>` : "");
       const args = d.args_redacted ? `<div class="line2 mono">參數 ${esc(JSON.stringify(d.args_redacted))}</div>` : "";
       const meta = [e.created_at ? fmtTime(e.created_at, true) : "", d.latency_ms != null ? `耗時 ${esc(d.latency_ms)} ms` : "", d.output_hash ? `輸出 hash ${esc(d.output_hash)}` : ""].filter(Boolean).join("・");
-      const more = `${d.summary ? `<div class="line2">${esc(d.summary)}</div>` : ""}${d.decision_summary ? `<div class="line2">決策摘要：${esc(d.decision_summary)}</div>` : ""}${args}${refs}${meta ? `<div class="line2">${meta}</div>` : ""}<div class="line2 mono">類型代碼 ${esc(e.event_type)}${e.tool_name ? `・工具 ${esc(e.tool_name)}` : ""}</div>`;
+      const more = `${d.summary ? `<div class="line2">${esc(d.summary)}</div>` : ""}${d.decision_summary ? `<div class="line2">決策摘要：${esc(plainCodes(d.decision_summary))}</div>` : ""}${args}${refs}${meta ? `<div class="line2">${meta}</div>` : ""}<div class="line2 mono">類型代碼 ${esc(e.event_type)}${e.tool_name ? `・工具 ${esc(e.tool_name)}` : ""}</div>`;
       const line1 = `<span class="seq">#${esc(e.event_seq)}</span><span class="line1">${badge(ROLE_TEXT[e.role] || e.role || "系統", "b-neutral")}<b>${esc(EVENT_TEXT[e.event_type] || e.event_type)}</b>${e.tool_name ? badge(toolText(e.tool_name), "b-run") : ""}${ts ? badge(ts[0], ts[1]) : ""}${d.mock ? badge("MOCK", "b-fixture") : ""}</span>`;
       return `<li class="r-${esc(e.role || "system")}">${more
         ? `<details><summary>${line1}</summary><div class="trace-more">${more}</div></details>`
@@ -452,10 +471,10 @@
       return `<div class="round">
         <div class="actions"><b>第 ${esc(r.round)} 輪</b>${badge(`最終：${fd[0]}`, fd[1])}
           <span class="hint" style="margin:0">模型判${esc((DECISION[r.model_decision] || [r.model_decision || "—"])[0])}・規則判${esc((DECISION[r.rules_decision] || [r.rules_decision || "—"])[0])}（較嚴者為準）</span></div>
-        ${r.decision_summary ? `<p class="hint">${esc(r.decision_summary)}</p>` : ""}
+        ${r.decision_summary ? `<p class="hint">${esc(plainCodes(r.decision_summary))}</p>` : ""}
         ${r.issues.length ? `<table class="issues"><thead><tr><th>主張</th><th>嚴重度</th><th>問題</th><th>要補的證據</th><th>提出者</th></tr></thead><tbody>${r.issues.map(i => {
           const sv = SEVERITY[i.severity] || [i.severity, "b-neutral"];
-          return `<tr class="sev-${esc(i.severity)}"><td><button type="button" class="claim-link" data-claim="${esc(i.claim_id)}">${esc(i.claim_id)}</button></td><td>${badge(sv[0], sv[1])}</td><td>${esc(i.reason)}</td><td>${esc(i.required_evidence || "—")}</td><td class="hint">${esc(ISSUE_SOURCE[i.source] || i.source)}</td></tr>`;
+          return `<tr class="sev-${esc(i.severity)}"><td><button type="button" class="claim-link" data-claim="${esc(i.claim_id)}">${esc(i.claim_id)}</button></td><td>${badge(sv[0], sv[1])}</td><td>${esc(plainCodes(i.reason))}</td><td>${esc(plainCodes(i.required_evidence) || "—")}</td><td class="hint">${esc(ISSUE_SOURCE[i.source] || i.source)}</td></tr>`;
         }).join("")}</tbody></table>` : `<p class="hint">本輪沒有問題項目。</p>`}
       </div>`;
     }).join("") : `<div class="empty">${esc(view.empty_reason || "沒有覆核紀錄。")}</div>`;
@@ -485,7 +504,7 @@
       }).join("")}
       ${(d.diff || []).filter(x => x.change === "removed").map(x => `<div class="claim removed"><div class="head"><span class="mono">${esc(x.claim_id)}</span>${badge("刪除", "b-bad")}</div><p>${esc(x.before.text)}</p></div>`).join("")}
       </div>
-      ${d.unknowns && d.unknowns.length ? `<p class="hint">未知：${esc(d.unknowns.map(unknownText).join("；"))}</p>` : ""}` : `<div class="empty">還沒有草稿。</div>`;
+      ${d.unknowns && d.unknowns.length ? `<p class="hint">未知：${esc(plainCodes(d.unknowns.map(unknownText).join("；")))}</p>` : ""}` : `<div class="empty">還沒有草稿。</div>`;
 
     const canApprove = view.rounds.length && view.rounds[view.rounds.length - 1].final_decision === "pass";
     panel.innerHTML = `
@@ -493,6 +512,7 @@
       <div class="sub">覆核紀錄</div>${rounds}
       <div class="sub">草稿版本（舊版保留，不覆蓋）</div>${tabs}${draftHtml}
       ${view.drafts_complete ? "" : `<p class="footnote">這份紀錄只保存最後一版草稿，較早版本無法比較。</p>`}
+      <p class="footnote">覆核意見與摘要是紀錄原文；畫面上把其中的工具與欄位代碼換成中文名稱（例如「總經資料」工具、未知事項），紀錄檔本身不變。</p>
       <div class="approve">
         <button type="button" id="approveBtn" ${canApprove ? "" : "disabled"}>核准發布</button>
         <span class="hint" id="approveNote">${canApprove ? "覆核通過不等於發布；發布需要登入的組長：先建立版本、確認 hash，再核准發布。" : "覆核尚未通過，不能核准。"}</span>

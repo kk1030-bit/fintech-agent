@@ -16,7 +16,7 @@
 | `S01b-header-1440.jpg` | 頁首 | `/research` | — | LIVE 網站 | 導覽列只有 logo、名稱與系統狀態 |
 | `S02-status-budget-replay-case04-1440.jpg`／`-390.jpg` | S02 狀態與預算 | `/research?replay=calib-v2-rules-check-1115-dual:CASE-04` | Agent v2（題目送 task） | REPLAY | 停止原因「覆核通過」、模式「雙 Agent」；模型請求 6/8、工具 4/10、補查 0/2、時間 10s/180s；標明 REPLAY、不發布 |
 | `S02b-trace-replay-case04-1440.jpg` | S02 動作軌跡 | 同上 | 同上 | REPLAY | 13 步：每一步是哪個角色（研究員／覆核員）、做什麼（模型請求、呼叫工具、提交草稿、覆核結果）、用了哪個工具、結果「成功」；每一步可展開看細節 |
-| `S03-review-revise-pass-replay-case19-1440.jpg`／`-390.jpg` | S03 覆核與修正 | `/research?replay=calib-v2-task-rehearsal-1114-dual:CASE-19` | Agent v2（題目送 task） | REPLAY | 第 1 輪「模型判通過・規則判退回修正」（c2 嚴重）→ 第 2 輪通過；c2 標「第 1 輪退件」；草稿與「未知」事項保留。第 2 輪問題欄裡的 get_macro_snapshot、unknowns 是紀錄檔原文 |
+| `S03-review-revise-pass-replay-case19-1440.jpg`／`-390.jpg` | S03 覆核與修正 | `/research?replay=calib-v2-task-rehearsal-1114-dual:CASE-19` | Agent v2（題目送 task） | REPLAY | 第 1 輪「模型判通過・規則判退回修正」（c2 嚴重）→ 第 2 輪通過；c2 標「第 1 輪退件」；草稿與「未知」事項保留。第 2 輪問題欄的 get_macro_snapshot、unknowns 是紀錄檔原文；12/11 起網站把這類代碼顯示成中文（「總經資料」工具、未知事項），截圖不重拍 |
 | `S03-status-replay-case19-1440.jpg` | S03 狀態 | 同上 | 同上 | REPLAY | 補查 1/2 輪、模型請求 8/8、停止原因「覆核通過」；紀錄日期是 11/14 覆核規則修正前（第 1 輪退件來自程式規則，模型當輪判通過，見 `design/replay-demo-paths-1115.md`） |
 | `S04-report-2330-v2-1440.jpg` | S04 已發布報告（主張分頁） | `/research?report=rv-db6b0e1b-…` | 2330 報告第 2 版（Agent v1 產出） | LIVE | 版本、資料截止、財報期、PDF、EPS 推估在最上方；估值與資料品質；「主張／財務數據／限制與版本」三個分頁 |
 | `S04b-report-data-peers-2454-1440.jpg`（新增） | S04 財務數據分頁 | `/research?report=rv-7a55db06-…` | 2454 報告第 1 版（Agent v2 產出） | LIVE | 季度表、DCF 與敏感度，以及 2454 季度同業比較（2379、3034 為同業，2330 為產業參照，不算進同業平均） |
