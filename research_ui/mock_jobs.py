@@ -316,7 +316,7 @@ class MockJobs:
         if job is None or not self._is_mock(job_id):
             raise KeyError(job_id)
         if job["status"] not in CANCELLABLE:
-            raise ContractError(f"目前狀態 {job['status']} 不能取消（排隊中取消需組長 JobStore 支援）")
+            raise ContractError(f"目前狀態 {job['status']} 不能取消（排隊中取消尚未支援）")
         row = self.store._conn.execute("select lease_token from research_jobs where job_id = ?", (job_id,)).fetchone()
         self.store.append_event(job_id, "system", "cancelled", None,
                                 {"mock": True, "summary": "操作者取消；已完成的步驟與預算保留"})

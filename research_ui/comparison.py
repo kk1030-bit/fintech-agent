@@ -28,7 +28,7 @@ PEER_SNAPSHOT = ROOT / "data" / "v12-peer-snapshot.json"
 ORDER = ("2454", "2379", "3034", "2330")
 DCF_ASSUMPTIONS = {"wacc": 0.09, "terminal_growth": 0.03, "years": 5,
                    "fcf_basis": "5 年持平於 TTM FCF（基準情境）",
-                   "source": "組長核定 2026-10-21；WACC 為程式預設，非個股風險估計"}
+                   "source": "團隊 2026-10-21 核定；WACC 為程式預設，非個股風險估計"}
 METHOD_VERSION = f"ui-peer-v2 / calculate_metrics / {RISK_METHOD}"
 # B 2026-10-22: legal gap between filings reaches ~137 days (Q3 report 11/14 → annual 3/31), so 150 days.
 STALE_AFTER = timedelta(days=150)  # latest quarter older than this at cutoff → marked stale
