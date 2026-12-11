@@ -1,0 +1,146 @@
+{
+ "purpose": "前瞻 1／5／20 日報酬的輸入（D 的 scripts/forward_eval.py --prices／--calendar）",
+ "decision": "決策 58（2026-12-06）",
+ "source": "FinMind API v4 https://api.finmindtrade.com/api/v4/data；TaiwanStockPrice、TaiwanStockTradingDate（不是證交所網站，見決策 55）",
+ "price_basis": "raw_unadjusted（未還原）；high／low 為 FinMind 的 max／min；volume 為 Trading_Volume（股）",
+ "tickers": [
+  "2330",
+  "2317",
+  "2454"
+ ],
+ "start": "2026-10-30",
+ "end": "2026-12-11",
+ "fetched_at": "2026-12-11T17:35:27+08:00",
+ "requests": [
+  {
+   "dataset": "TaiwanStockPrice",
+   "data_id": "2330",
+   "start_date": "2026-10-30",
+   "end_date": "2026-12-11",
+   "rows": 31,
+   "bytes": 5928,
+   "sha256": "6a020368ccba0d6342a0687cbb78b08966aaabab792912f6fc4154fe85a8f877",
+   "file": "raw/TaiwanStockPrice_2330_6a020368ccba.json"
+  },
+  {
+   "dataset": "TaiwanStockPrice",
+   "data_id": "2317",
+   "start_date": "2026-10-30",
+   "end_date": "2026-12-11",
+   "rows": 31,
+   "bytes": 5722,
+   "sha256": "246eb04ad58e129c4c36c8af11da240bc16af0345b6c3e55b207bce9ef4ba198",
+   "file": "raw/TaiwanStockPrice_2317_246eb04ad58e.json"
+  },
+  {
+   "dataset": "TaiwanStockPrice",
+   "data_id": "2454",
+   "start_date": "2026-10-30",
+   "end_date": "2026-12-11",
+   "rows": 31,
+   "bytes": 5907,
+   "sha256": "50eac3ad4b773132d55aa38a70e6d68df5619b67b09ea8c0795fac6650c962b2",
+   "file": "raw/TaiwanStockPrice_2454_50eac3ad4b77.json"
+  },
+  {
+   "dataset": "TaiwanStockTradingDate",
+   "data_id": null,
+   "start_date": "2026-10-30",
+   "end_date": "2026-12-11",
+   "rows": 31,
+   "bytes": 721,
+   "sha256": "26a947678d426d314bea51cd89ade4216c9702700a939df2907d862be1241e77",
+   "file": "raw/TaiwanStockTradingDate_ALL_26a947678d42.json"
+  }
+ ],
+ "outputs": {
+  "prices": {
+   "file": "prices-20261211.csv",
+   "rows": 93,
+   "sha256": "dcccdd1e18ee76d8c09aad96eba7d6b88af79c5d0fc2f89f12b39b3e81b1851f"
+  },
+  "calendar": {
+   "file": "trading-calendar-20261211.csv",
+   "rows": 31,
+   "sha256": "9efeca3bb522bc7df3c8a654bd3b0065979b9d70d780145f135c2fe90d32a59d"
+  }
+ },
+ "calendar": {
+  "days": 31,
+  "first": "2026-10-30",
+  "last": "2026-12-11"
+ },
+ "price_rows": {
+  "2330": 31,
+  "2317": 31,
+  "2454": 31
+ },
+ "gaps": [],
+ "price_dates_not_in_calendar": [],
+ "signal_close_check": [
+  {
+   "signal_id": "fwd1-2330",
+   "date": "2026-10-30",
+   "manifest_close": 2370.0,
+   "fetched_close": 2370.0,
+   "match": true
+  },
+  {
+   "signal_id": "fwd1-2317",
+   "date": "2026-10-30",
+   "manifest_close": 245.5,
+   "fetched_close": 245.5,
+   "match": true
+  },
+  {
+   "signal_id": "fwd1-2454",
+   "date": "2026-10-30",
+   "manifest_close": 3915.0,
+   "fetched_close": 3915.0,
+   "match": true
+  },
+  {
+   "signal_id": "fwd2-2330",
+   "date": "2026-11-06",
+   "manifest_close": 2135.0,
+   "fetched_close": 2135.0,
+   "match": true
+  },
+  {
+   "signal_id": "fwd2-2317",
+   "date": "2026-11-06",
+   "manifest_close": 224.5,
+   "fetched_close": 224.5,
+   "match": true
+  },
+  {
+   "signal_id": "fwd2-2454",
+   "date": "2026-11-06",
+   "manifest_close": 3390.0,
+   "fetched_close": 3390.0,
+   "match": true
+  },
+  {
+   "signal_id": "fwd3-2330",
+   "date": "2026-11-13",
+   "manifest_close": 2350.0,
+   "fetched_close": 2350.0,
+   "match": true
+  },
+  {
+   "signal_id": "fwd3-2317",
+   "date": "2026-11-13",
+   "manifest_close": 241.0,
+   "fetched_close": 241.0,
+   "match": true
+  },
+  {
+   "signal_id": "fwd3-2454",
+   "date": "2026-11-13",
+   "manifest_close": 4120.0,
+   "fetched_close": 4120.0,
+   "match": true
+  }
+ ],
+ "not_included": "本檔與 CSV 都不含報酬；報酬由 D 用 forward_eval.py 算"
+}

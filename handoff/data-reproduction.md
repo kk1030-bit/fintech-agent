@@ -78,7 +78,7 @@ hash 規則和凍結程式一樣：文字檔先把 CRLF 換成 LF 再算（Windo
 | 資料 | 在哪 | 怎麼取得 | 為什麼不進 repo |
 |---|---|---|---|
 | FinMind 原始回應 27 個 | B 電腦 22 個；另 5 個股價檔只在組長端（組長端 12/03 核對 5／5 相符，決策 55） | 向 B／組長取得（團隊內部核對用） | FinMind 原始回應不轉散布 |
-| 前瞻報酬的 FinMind 原始回應 4 個 | 組長端 `evaluation/forward/raw/`（決策 58、65；12/10 起不進 git，組長端核對 4／4 相符） | 向組長取得；sha256 記在 `evaluation/forward/fetch-20261204.json` | FinMind 原始回應不轉散布 |
+| 前瞻報酬的 FinMind 原始回應 8 個 | 組長端 `evaluation/forward/raw/`（決策 58、65、66；12/10 起不進 git，組長端 12/11 核對 8／8 相符） | 向組長取得；sha256 記在 `evaluation/forward/fetch-20261204.json`（4 個）、`fetch-20261211.json`（4 個） | FinMind 原始回應不轉散布 |
 | 114 年度年報 PDF 5 份 | B 電腦的本機下載資料夾 | 向 B 取得；sha256 記在 `data/v12-capacity-and-graph-audit.md` 第二節 | 只引用原句，不轉存全文 |
 | 已發布報告版本（DB `report_versions`、Storage PDF） | Supabase（組長管理） | 網站唯讀頁或 `/api/ui/reports/<rv>` | 執行資料，不是凍結輸入 |
 | 金鑰 | 各自的 `.env` | 組長發放 | 憑證不進 repo |
