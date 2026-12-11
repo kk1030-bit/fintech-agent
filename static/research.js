@@ -515,7 +515,7 @@
       <p class="footnote">覆核意見與摘要是紀錄原文；畫面上把其中的工具與欄位代碼換成中文名稱（例如「總經資料」工具、未知事項），紀錄檔本身不變。</p>
       <div class="approve">
         <button type="button" id="approveBtn" ${canApprove ? "" : "disabled"}>核准發布</button>
-        <span class="hint" id="approveNote">${canApprove ? "覆核通過不等於發布；發布需要登入的組長：先建立版本、確認 hash，再核准發布。" : "覆核尚未通過，不能核准。"}</span>
+        <span class="hint" id="approveNote">${canApprove ? "覆核通過不等於發布；發布需要管理者登入，先建立版本、確認 hash，再核准發布。" : "覆核尚未通過，不能核准。"}</span>
       </div>`;
     const btn = $("#approveBtn");
     if (btn) btn.addEventListener("click", approve);

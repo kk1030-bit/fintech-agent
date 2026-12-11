@@ -113,7 +113,7 @@ def load_fixture() -> dict[str, Any]:
 
 def disabled():
     return jsonify({"ok": False, "error": "research_entry_disabled",
-                    "message": "研究入口未啟用：目前只開放 MOCK 測試環境，正式授權由組長決定。"}), 403
+                    "message": "研究入口未啟用：公開頁只供查看，不會啟動研究。"}), 403
 
 
 @bp.get("/research")
@@ -541,7 +541,7 @@ def replay_detail(replay_id: str):
 def _lead_only():
     if not is_admin():
         return jsonify({"ok": False, "error": "approval_requires_login",
-                        "message": "核准發布只限登入的組長（/admin/login）。訪客只能閱讀已發布版本。"}), 403
+                        "message": "核准發布需要管理者登入；訪客只能閱讀已發布版本。"}), 403
     return None
 
 
