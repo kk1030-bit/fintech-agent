@@ -233,3 +233,42 @@ def test_small_integers_and_years_are_flagged_and_number_fields_win_over_text():
     assert prev["match"]["obs_id"] == "obs-2" and prev["match"]["field"] == "rows[0].count"
     # also inside "第 4 季" and inside the period label "2026Q4": shown as 2 other places
     assert prev["match"]["date"] == "2026Q4" and prev["match"]["in_text"] is False and prev["other_matches"] == 2
+
+
+def test_calculation_inputs_kept_on_the_observation_survive_the_replaced_conversation():
+    """12/12 (decision 68): the final turn replaces the saved conversation, so matching the model's function calls
+    finds no calculate_metrics inputs ("紀錄找不到"). Inputs kept on the observation are traced; inputs that do not
+    match the recorded args_hash are not trusted."""
+    with snapshot_context(SNAP):
+        tb = SnapshotToolbox("2317", SNAP, CUT)
+        eps = tb(*FIN[1:])["data"]["metrics"]["eps_ttm"]
+        close = tb(*PRICE[1:])["data"]["closes"][-1]["close_price"]
+    pe = ("researcher", "calculate_metrics",
+          {"operation": "pe_ttm", "values": {"price": close, "eps_ttm": eps}, "evidence_refs": ["obs-1", "obs-2"]})
+    calls = [FIN, PRICE, pe]
+    final_turn = [{"role": "user", "parts": [{"text": "最後一輪：不能再呼叫工具"}]}]
+
+    def job_with(mutate=None):
+        job = make_job(calls, [fact("c1", ["obs-3"])], mutate=mutate)
+        job["checkpoint"]["researcher_contents"] = final_turn
+        return job
+
+    def keep_args(obs):
+        for o, (_, _, args) in zip(obs, calls):
+            o["args"] = json.loads(json.dumps(args))
+
+    old = job_with()  # record before 12/12: no arguments on the observation
+    item = map_observations(old)["items"]["obs-3"]
+    assert item["args"] is None and "紀錄找不到這次計算的輸入" in item["note"]
+    assert traced(old)[1]["result"] == "missing"
+
+    new = job_with(keep_args)
+    item = map_observations(new)["items"]["obs-3"]
+    assert item["args"] == pe[2] and item["via"] == ["obs-2", "obs-1"]
+    assert [t["kind"] for t in item["targets"]] == ["price", "financial_snapshot"]
+    assert traced(new)[1]["result"] == "pass"
+
+    def tamper(obs):
+        keep_args(obs)
+        obs[2]["args"]["values"]["price"] = close + 1
+    assert map_observations(job_with(tamper))["items"]["obs-3"]["args"] is None

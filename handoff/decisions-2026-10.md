@@ -705,3 +705,10 @@
   - 合併 #82。QA 稿第 11 題改成「597 passed（12/11 的 main）」，12 題審核欄由組長端填 ✓，版本改 v1.0。
   - 論文表 5-8 的 3 格 NA 改成 D 最終檔的數字（台積電 -14.10%、鴻海 -13.45%、聯發科 -15.00%）；表前說明改為資料至 12 月 11 日收盤，表註改寫，附錄來源改為 `evaluation/v12-forward-final.csv`；重建 `report/thesis-content-v1.docx`。
 - **影響**：前瞻報酬以 `evaluation/v12-forward-final.csv`（9 份 × 1／5／20 日，沒有 NA）為準。決策 64 待補的表 5-8 已補，封面資料仍待補。W13-D 已完成。
+
+## 68. 2026-12-12 凍結結束；修正本益比發布時判「缺來源」
+
+- **凍結結束**（組長 12/12 宣布）：正式實驗 60 run 已跑完、12/03 公開對照表。`AGENTS.md` 第六節改為：原本凍結的檔案可以改，改 `agents/` 要記在 `handoff/agent-version-changes.md`；第一段（案例、資料、工具程式、評分規則）是正式結果的依據，要改先問組長，送 PR 前改跑 `build_freeze.py --verify --stage1`（新增的選項：只核對第一段，Agent 程式改過會列出、不算失敗）；`evaluation/formal/` 的紀錄不修改；保留集規定不變。
+- **缺來源的原因**（決策 43 的已知限制）：Researcher 最後一輪會把存下來的對話換成精簡版，checkpoint 裡的工具呼叫跟著不見；job 紀錄只存參數的雜湊，所以 calculate_metrics 算的本益比追不回股價與 EPS，判「缺來源」。
+- **修正**（組長 12/12 決定）：`agents/research_graph.py` 每次呼叫工具時把參數另存在 observation（不送模型、不進事件紀錄）；`research_ui/obs_trace.py` 先用這份參數（和記錄的雜湊相符才用），舊紀錄照原方式對。模型看到的內容、工具、上限與提示詞都不變，仍是 Agent v2（`handoff/agent-version-changes.md` 第 25 項）。新增 2 個測試（舊程式會失敗、新程式通過）；`--stage1` 另有 2 個測試；全套 601 passed。
+- **影響**：只對之後新跑的報告有效；12/12 以前的 job 紀錄沒有參數，補不回來（第 3 批鴻海那份照舊判缺來源，本來就沒發布）。正式實驗、9 份前瞻與論文的數字不變。交接包的 90 個檔不含這兩個程式，雜湊不受影響；在 main 上不加 `--stage1` 會列出 `agents/research_graph.py` 不一致，這是預期的。

@@ -232,13 +232,18 @@ class ResearchRun:
             body = {"obs_id": obs_id, "status": result.get("status"), "tool": name,
                     "reason": result.get("reason"), "data": text[:MAX_RESULT_CHARS] + "…(截斷)"}
             self.sys_events.add("truncated")
-        obs = {"obs_id": obs_id, "role": role, "tool_name": name, "args_hash": h, "status": result.get("status"),
+        obs = {"obs_id": obs_id, "role": role, "tool_name": name, "args_hash": h,
+               # The call's own arguments (12/12, decision 68): the final turn replaces the saved conversation, so
+               # the model's function calls (e.g. calculate_metrics inputs) can be gone from the checkpoint; the
+               # source trace (research_ui/obs_trace.py) reads them here. Never sent to a model.
+               "args": json.loads(json.dumps(args, ensure_ascii=False)),
+               "status": result.get("status"),
                "reason": result.get("reason"), "output_hash": _hash(json.dumps(result, sort_keys=True, ensure_ascii=False))[:16],
                "digest": digest(result), "brief": digest(result, 500),
                # Full tool data, kept only for the blind-scoring export (B 11/11, decision 29); never sent to a model.
                "data": result.get("data")}
         self.observations.append(obs)
-        self.event(role, "tool_call", {k: v for k, v in obs.items() if k not in ("role", "tool_name", "digest", "brief", "data")},
+        self.event(role, "tool_call", {k: v for k, v in obs.items() if k not in ("role", "tool_name", "args", "digest", "brief", "data")},
                    tool_name=name)
         return types.Part.from_function_response(name=name, response=body)
 

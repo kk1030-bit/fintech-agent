@@ -21,6 +21,7 @@
     python scripts/build_freeze.py --verify   # 凍結後核對：第一段須一致；第二段只列出變動
     python scripts/build_freeze.py --verify --strict   # W09 鎖定後：第二段也須一致
     python scripts/build_freeze.py --lock-agent        # 組長鎖定 prompt/Agent 程式後，B 執行以記錄第二段
+    python scripts/build_freeze.py --verify --stage1   # 12/12 凍結結束後（決策 68）：只核對第一段，第二段變動列出、不判失敗
 
 hash 規則
 ---------
@@ -391,7 +392,7 @@ def _changed(entries: list[dict]) -> list[str]:
     return out
 
 
-def verify(strict: bool = False) -> int:
+def verify(strict: bool = False, stage1_only: bool = False) -> int:
     if not OUT_FROZEN.exists() or not OUT_CASES.exists():
         die("尚未凍結（缺 v12-frozen-manifest.json 或 cases_manifest_v1.json）")
     fm, cm = load("data/v12-frozen-manifest.json"), load("evaluation/cases_manifest_v1.json")
@@ -410,16 +411,17 @@ def verify(strict: bool = False) -> int:
     if two_stage:
         for group in STAGE2_GROUPS:
             drift += _changed(fm.get(group, []))
-    if strict or stage2_locked:
+    if (strict or stage2_locked) and not stage1_only:
         bad, drift = bad + drift, []
     if bad:
         print(f"凍結後被修改：{len(bad)} 個")
         for b in bad:
             print("  ✗", b)
         return 1
-    print(f"凍結紀錄一致（{FREEZE_VERSION}，cases_digest {cm['cases_digest'][:12]}）")
+    print(f"{'第一段' if stage1_only else ''}凍結紀錄一致（{FREEZE_VERSION}，cases_digest {cm['cases_digest'][:12]}）")
     if drift:
-        print(f"第二段（prompt／Agent 程式，{AGENT_LOCK_DEADLINE}鎖定）有 {len(drift)} 個檔案與參照 hash 不同，屬開發調整，不判失敗：")
+        print(f"第二段（prompt／Agent 程式）凍結結束後改過 {len(drift)} 個（決策 68），不判失敗：" if stage1_only else
+              f"第二段（prompt／Agent 程式，{AGENT_LOCK_DEADLINE}鎖定）有 {len(drift)} 個檔案與參照 hash 不同，屬開發調整，不判失敗：")
         for d in drift:
             print("  ~", d)
     return 0
@@ -519,6 +521,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="W06-B 凍結 30 案與來源 hash")
     ap.add_argument("--verify", action="store_true", help="只核對現有檔案是否與凍結紀錄一致")
     ap.add_argument("--strict", action="store_true", help="與 --verify 併用：第二段變動也判失敗")
+    ap.add_argument("--stage1", action="store_true",
+                    help="與 --verify 併用（12/12 凍結結束後，決策 68）：只核對第一段；第二段變動列出、不判失敗")
     ap.add_argument("--lock-agent", action="store_true", help="組長鎖定 prompt/Agent 程式後，記錄第二段 hash")
     ap.add_argument("--amend", metavar="原因", help="組長決定修改第一段資料／工具檔後，更新 hash 並留修訂紀錄（案例檔不適用）")
     args = ap.parse_args(argv)
@@ -527,7 +531,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.lock_agent:
         return lock_agent()
     if args.verify:
-        return verify(strict=args.strict)
+        if args.strict and args.stage1:
+            ap.error("--strict 與 --stage1 不能同時用")
+        return verify(strict=args.strict, stage1_only=args.stage1)
 
     preflight()
     now = datetime.now(TW).isoformat(timespec="seconds")

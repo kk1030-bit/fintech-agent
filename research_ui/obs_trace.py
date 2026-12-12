@@ -3,7 +3,9 @@
 Agent v2 drafts cite tool observations (obs-1, obs-2, …: the n-th tool call of that job) instead of snapshot
 fragment ids. This module maps each cited obs to its sources using only the job's own record — the checkpoint the
 worker saved (tool name, arguments, full result; decision 29). It never re-runs a tool and never uses what the model
-wrote about the observation.
+wrote about the observation. Since 12/12 (decision 68) each observation also keeps its call's arguments; older
+records recover them from the model's function calls in the saved conversation, which the final turn may have
+replaced (a calculation's inputs are then "紀錄找不到").
 
 Per tool (B, 11/15):
 - read_evidence           → the one ev- fragment it read
@@ -51,18 +53,21 @@ def _calls_by_role(checkpoint: dict[str, Any]) -> dict[str, list[tuple[str, dict
 
 
 def _attach_args(observations: list[dict[str, Any]], checkpoint: dict[str, Any]) -> dict[str, dict[str, Any] | None]:
-    """obs_id → the call's arguments, matched by role, tool name and args_hash (the hash the worker recorded)."""
+    """obs_id → the call's arguments. Records from 12/12 keep them on the observation (used only when they match the
+    args_hash the worker recorded); older records are matched to the model's function calls in the saved conversation
+    by role, tool name and args_hash, which finds nothing once the final turn has replaced that conversation."""
     pool = _calls_by_role(checkpoint)
     used: set[tuple[str, int]] = set()
     found: dict[str, dict[str, Any] | None] = {}
     for o in observations:
-        args = None
+        stored = o.get("args")
+        args = stored if isinstance(stored, dict) and args_hash(stored) == o.get("args_hash") else None
         for i, (name, a) in enumerate(pool.get(o.get("role") or "", [])):
             if (o.get("role"), i) in used or name != o.get("tool_name"):
                 continue
             if args_hash(a) == o.get("args_hash"):
                 used.add((o.get("role"), i))
-                args = a
+                args = a if args is None else args
                 break
         found[o["obs_id"]] = args
     return found

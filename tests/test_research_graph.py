@@ -12,6 +12,7 @@ from google.genai import types
 from agents.budget import ProjectQuota
 from agents.contract import validate_job_request
 from agents.research_graph import make_research_handler
+from agents.tools import args_hash
 from agents.worker import run_once
 from conftest import job_request
 from test_provider_mock import MODEL, FakeClient, fc_response, text_response
@@ -429,3 +430,22 @@ def test_insufficient_run_records_stop_facts_from_the_trace(store):
     assert final["status"] == "insufficient_evidence"
     facts = [e for e in events if e["event_type"] == "stop_facts"]
     assert len(facts) == 1 and any("模型發送" in f for f in facts[0]["detail"]["facts"])
+
+
+def test_tool_arguments_stay_on_the_observation_after_the_final_turn_replaces_the_conversation(store):
+    """12/12 (decision 68): the last research turn replaces the saved conversation, so the model's function calls are
+    gone from the checkpoint; each observation keeps its own arguments for the source trace. They are never sent to
+    the model and stay out of the event log."""
+    q = {"ticker": "2330", "query": "q", "cutoff": CASE01["cutoff_at"], "limit": 1}
+    read = {"evidence_version_id": "ev-dev-01-official"}
+    final, client, events = run_case(store, CASE01, [
+        fc_response("search_evidence", q), fc_response("read_evidence", read),
+        fc_response("search_evidence", dict(q, query="毛利")), text_response(draft(GOOD_CLAIMS)), text_response(PASS)])
+    cp = store.get_job(final["job_id"])["checkpoint"]
+    assert [o["args"] for o in cp["observations"]] == [q, read, dict(q, query="毛利")]
+    assert all(args_hash(o["args"]) == o["args_hash"] for o in cp["observations"])
+    assert not [p for c in cp["researcher_contents"] for p in c.get("parts") or [] if p.get("function_call")]
+    assert all("args" not in e["detail"] for e in events if e["event_type"] == "tool_call")
+    sent = [p.function_response.response for c in client.calls for content in c["contents"]
+            for p in content.parts or [] if p.function_response]
+    assert sent and all("args" not in r for r in sent)
