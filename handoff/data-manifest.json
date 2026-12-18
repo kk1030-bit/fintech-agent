@@ -1,6 +1,6 @@
 {
   "manifest_id": "v12-data-handoff",
-  "version": "w12-b-v1.3（2026-12-06，拿掉本機絕對路徑；其餘同 v1.2）",
+  "version": "w12-b-v1.4（2026-12-18，決策 68 後 scripts/build_freeze.py 的雜湊更新；核對改用 --verify --stage1；其餘同 v1.3）",
   "generated_at": "2026-11-29T12:00:00+08:00",
   "generated_by": "B（黃意棠）",
   "repo_commit": "9a37d67（main）＋本分支 B/w12-fwd3-2454",
@@ -803,10 +803,10 @@
         },
         {
           "path": "scripts/build_freeze.py",
-          "role": "凍結與 --verify",
-          "bytes": 32181,
+          "role": "凍結與 --verify（12/12 起加 --stage1，決策 68）",
+          "bytes": 32892,
           "hash_basis": "sha256_lf",
-          "sha256": "408c04a1e837024d6ee4037b75712d7e080a47f1da823ea694ace8d092050fe0",
+          "sha256": "16bfc58ce4ab25f067fc6ae8d2be5d088c8a3d0a4eee2c20a9424ae6e07a770f",
           "in_git": true
         },
         {

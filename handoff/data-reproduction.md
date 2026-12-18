@@ -1,7 +1,7 @@
 # 資料重現與核對步驟（W12-B）
 
 - 負責：B（黃意棠）｜驗收：D 檢查財務與證據，組長合併
-- 版本：w12-b-v1.3（2026-12-06；資料仍對應 main 9a37d67）
+- 版本：w12-b-v1.4（2026-12-18；資料仍對應 main 9a37d67，程式與步驟對應 main 85c8063）
 - 目的：讓一台新電腦**不用任何金鑰**，就能找到全部資料、確認資料和凍結時一模一樣、重算報告數字，並知道哪些限制存在。
 - 檔案索引：`handoff/data-manifest.json`（機器讀，含每個檔的 sha256）；總覽：`handoff/v12-data-manifest.md`
 
@@ -33,7 +33,7 @@ macOS／Linux 把 `.venv\Scripts\` 換成 `.venv/bin/`。
 
 | 步驟 | 命令 | 預期結果 |
 |---|---|---|
-| 1 | `.venv\Scripts\python scripts\build_freeze.py --verify` | `凍結紀錄一致（cases-v1，cases_digest 98af84030d45）`，結束碼 0 |
+| 1 | `.venv\Scripts\python scripts\build_freeze.py --verify --stage1` | `第一段凍結紀錄一致（cases-v1，cases_digest 98af84030d45）`，結束碼 0。下面會列出 `agents/research_graph.py`「凍結結束後改過」，這是決策 68 的修正，不算失敗。12/12 凍結結束後，不加 `--stage1` 會因為這個檔回報失敗 |
 | 2 | 交接清單的 90 個檔（見下方命令 A） | `檔案 90 不符 0 []` |
 | 3 | FinMind 原始檔（見下方命令 B；要先放回 `data\raw\finmind\`） | 有多少個就核對多少個，`不符 0`。27 個全到齊才算完整 |
 | 4 | `.venv\Scripts\python scripts\check_cases.py` | `開發集 10 案；保留集 20 案；關係 2 條`、`錯誤：0` |
@@ -109,3 +109,4 @@ hash 規則和凍結程式一樣：文字檔先把 CRLF 換成 LF 再算（Windo
 | 2026-12-02 | w12-b-v1.1 | 對應版本改為 9a37d67（第 3 批 2454 發布後，總表與清單 hash 同步更新）；步驟與預期結果不變 |
 | 2026-12-03 | w12-b-v1.2 | 填入 B 電腦執行紀錄（第八節）與年報 PDF 本機位置（第六節）；依決策 55 記入組長端原始檔核對與 STOCK_DAY 不在授權範圍（第六、七節） |
 | 2026-12-06 | w12-b-v1.3 | 依組長 12/06 意見，年報 PDF 位置改寫成「B 電腦的本機下載資料夾」，不留本機絕對路徑；資料與步驟不變 |
+| 2026-12-18 | w12-b-v1.4 | 依決策 68（凍結結束）：第三節步驟 1 改用 `--verify --stage1`；`scripts/build_freeze.py` 加了 `--stage1`，交接清單裡它的雜湊同步更新，步驟 2 才會是 90／90。資料檔沒有變 |
