@@ -1,7 +1,7 @@
 # V1.2 資料交接總覽（W12-B）
 
 - 負責：B（黃意棠）｜驗收：D 檢查財務與證據，組長合併
-- 版本：w12-b-v1.3（2026-12-06；資料仍對應 main 9a37d67；11/29 初版對應 aedbac4）
+- 版本：w12-b-v1.4（2026-12-18；資料仍對應 main 9a37d67，程式對應 main 85c8063；11/29 初版對應 aedbac4）
 - 機器讀清單：`handoff/data-manifest.json`（90 個檔與 27 個原始檔的 sha256、來源、版本、凍結狀態）
 - 重現步驟：`handoff/data-reproduction.md`
 
@@ -89,7 +89,7 @@
 
 | 對象 | 版本／commit | 怎麼回滾 |
 |---|---|---|
-| 30 案資料（第一段） | 凍結 0b260ef（10/25）；修訂 1 17935b0（11/11）；修訂 2 c8bdd2f（11/13） | 不覆寫。用 git 還原該檔，再跑 `build_freeze.py --verify`；只有組長能用 `--amend` 修訂，案例變更須另立 cases-v2 |
+| 30 案資料（第一段） | 凍結 0b260ef（10/25）；修訂 1 17935b0（11/11）；修訂 2 c8bdd2f（11/13） | 不覆寫。用 git 還原該檔，再跑 `build_freeze.py --verify --stage1`（12/12 凍結結束後，決策 68）；只有組長能用 `--amend` 修訂，案例變更須另立 cases-v2 |
 | prompt 與 Agent 程式（第二段） | 鎖定 11d8a5e（11/15） | 鎖定後不可修訂 |
 | 前瞻快照 | 第 1 批 4f06bf8、第 2 批 1210864、第 3 批 c8bdd2f | 只增不改；凍結工具拒絕覆寫 |
 | 資料庫 | `research_jobs`、`report_versions` 各有 `_rollback.sql`；`20260521` 沒有回滾檔 | 組長先在測試庫用 `scripts/apply_migration.py` 執行；B 不清正式資料 |
@@ -117,3 +117,4 @@
 | 2026-12-02 | w12-b-v1.1 | 第 3 批 2454 發布（決策紀錄第 53 節）：前瞻總表已發布改為 3，清單內 4 個檔的 hash 更新（`evaluation/source-audit-final.md`、`scripts/build_forward_manifest.py`、`research/forward-manifest-9.json`、`evaluation/v12-forward-manifest.csv`）；90 個檔重新核對 0 不符 |
 | 2026-12-03 | w12-b-v1.2 | 依 D 12/03 意見補完 B 的三個待補項目：FRED 兩個系列的授權（Public Domain: Citation Requested）、年報 PDF 本機位置與 sha256 複核、B 電腦執行紀錄；依決策 55 記入組長端 5 個股價原始檔核對 5／5 相符、STOCK_DAY 不在授權範圍。清單內 90 個檔沒有變動 |
 | 2026-12-06 | w12-b-v1.3 | 依組長 12/06 意見，第二節與待補表的年報 PDF 位置改寫成「B 電腦的本機下載資料夾」，不留本機絕對路徑；資料與檔案清單不變 |
+| 2026-12-18 | w12-b-v1.4 | W14-B 核對發現：決策 68 替 `scripts/build_freeze.py` 加了 `--stage1`，交接清單裡它的雜湊沒更新，90 個檔變成 89／90。已更新這一筆（32,181 → 32,892 bytes），回到 90／90；第七節回滾改用 `--verify --stage1`。資料檔、原始檔與來源都沒有變 |
